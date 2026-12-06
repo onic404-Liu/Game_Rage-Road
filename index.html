@@ -1,2897 +1,722 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Rage Road — Isometric Convoy Prototype</title>
-<style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body {
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    background: #bc8146;
-    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-    user-select: none;
-  }
-  canvas {
-    display: block;
-    width: 100%;
-    height: 100%;
-  }
-  .hud-top {
-    position: fixed;
-    top: 12px;
-    left: 14px;
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    pointer-events: none;
-    z-index: 10;
-  }
-  .pill {
-    background: rgba(24, 16, 10, 0.72);
-    border: 1px solid rgba(255, 200, 120, 0.28);
-    color: #f8e9d2;
-    padding: 6px 11px;
-    border-radius: 6px;
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.3px;
-    backdrop-filter: blur(4px);
-  }
-  .pill .accent { color: #ffd43b; }
-  .pill .sub { color: #c7a987; font-weight: 400; font-size: 12px; margin-left: 6px; }
-  .hud-bottom {
-    position: fixed;
-    bottom: 14px;
-    left: 50%;
-    transform: translateX(-50%);
-    display: flex;
-    gap: 8px;
-    z-index: 10;
-  }
-  .fm-btn {
-    background: rgba(24, 16, 10, 0.78);
-    border: 1px solid rgba(255, 200, 120, 0.28);
-    color: #efe0c8;
-    padding: 8px 13px;
-    border-radius: 7px;
-    cursor: pointer;
-    text-align: left;
-    min-width: 122px;
-    transition: background 0.15s, border-color 0.15s, transform 0.1s;
-    backdrop-filter: blur(4px);
-  }
-  .fm-btn:hover {
-    background: rgba(48, 30, 16, 0.88);
-    border-color: rgba(255, 212, 59, 0.6);
-  }
-  .fm-btn.active {
-    background: rgba(21, 170, 191, 0.28);
-    border-color: #66d9e8;
-    box-shadow: 0 0 0 1px rgba(102, 217, 232, 0.35);
-  }
-  .fm-btn .title {
-    font-size: 13px;
-    font-weight: 700;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .fm-btn .key {
-    font-size: 10px;
-    opacity: 0.65;
-    border: 1px solid rgba(255,255,255,0.25);
-    padding: 1px 4px;
-    border-radius: 3px;
-  }
-  .fm-btn .desc {
-    font-size: 11px;
-    color: #cbb59b;
-    margin-top: 2px;
-  }
-  @media (max-width: 640px) {
-    .hud-bottom { width: calc(100% - 16px); gap: 5px; }
-    .fm-btn { min-width: 0; flex: 1; padding: 6px 7px; }
-    .fm-btn .desc { display: none; }
-  }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Kiln-Hertz: Spine Breaker</title>
+  <link rel="icon" href="data:," />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #14181f;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      font-family: system-ui, -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      color: #f1f3f5;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+      outline: none;
+    }
+
+    #hud {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      pointer-events: none;
+      z-index: 10;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-panel {
+      background: rgba(12, 16, 23, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      backdrop-filter: blur(5px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Top Flex Container (Desktop: left - center - right) */
+    #hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      width: 100%;
+      flex: 0 0 auto;
+    }
+
+    /* Top-Left: Vehicle Status */
+    #hud-tl {
+      order: 1;
+      flex: 0 0 auto;
+      width: 268px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .stat-block {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: #dee2e6;
+      white-space: nowrap;
+    }
+
+    .bar-track {
+      position: relative;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      transition: width 0.08s linear, background 0.18s ease;
+    }
+
+    #hud-hp-bar {
+      background: linear-gradient(90deg, #2b8a3e, #51cf66);
+    }
+
+    #hud-hp-bar.low {
+      background: linear-gradient(90deg, #e03131, #ff6b6b);
+      animation: hpBlink 0.55s ease-in-out infinite;
+    }
+
+    #hud-hp-text.low {
+      color: #ff6b6b;
+      animation: hpBlink 0.55s ease-in-out infinite;
+    }
+
+    @keyframes hpBlink {
+      0%, 100% { opacity: 1; filter: brightness(1.1); }
+      50% { opacity: 0.45; filter: brightness(1.45); }
+    }
+
+    .temp-track::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 1.5px;
+      background: rgba(255, 255, 255, 0.45);
+      transform: translateX(-50%);
+    }
+
+    #hud-temp-bar {
+      background: linear-gradient(90deg, #ff922b, #ff5722);
+    }
+
+    #hud-temp-status.frost {
+      color: #66d9e8;
+      font-weight: 700;
+      text-shadow: 0 0 8px rgba(102, 217, 232, 0.6);
+      animation: hpBlink 0.7s ease-in-out infinite;
+    }
+
+    .spine-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding-top: 2px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      min-width: 0;
+    }
+
+    #hud-spine-tag {
+      font-weight: 700;
+      color: #74c0fc;
+      font-size: 11.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    #hud-spine-mods {
+      font-size: 11px;
+      color: #adb5bd;
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .ult-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      white-space: nowrap;
+    }
+
+    #hud-ult-status {
+      font-weight: 700;
+      font-size: 11.5px;
+    }
+    #hud-ult-status.ready {
+      color: #66d9e8;
+      text-shadow: 0 0 8px rgba(102, 217, 232, 0.45);
+    }
+    #hud-ult-status.active {
+      color: #ffe066;
+      text-shadow: 0 0 8px rgba(255, 224, 102, 0.55);
+    }
+    #hud-ult-status.cd {
+      color: #adb5bd;
+    }
+
+    /* Top-Center: Timer, Act & Boss Progress / Boss HP */
+    #hud-tc {
+      order: 2;
+      flex: 1 1 auto;
+      max-width: min(460px, 46vw);
+      min-width: 0;
+      margin: 0 auto;
+      padding: 8px 16px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tc-top {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      white-space: nowrap;
+    }
+
+    #hud-timer {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      color: #fff3bf;
+    }
+
+    #hud-act {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #a5d8ff;
+      letter-spacing: 0.04em;
+    }
+
+    #hud-boss-progress-wrap,
+    #hud-boss-hp-wrap {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .boss-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #dee2e6;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    #hud-progress-label {
+      width: 100%;
+      text-align: center;
+      font-size: 11.5px;
+      color: #ced4da;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #hud-progress-bar {
+      background: linear-gradient(90deg, #4dabf7, #9775fa);
+      width: 0%;
+    }
+
+    #hud-boss-name {
+      color: #f3d9fa;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    #hud-boss-hp-text {
+      color: #ffc9c9;
+      font-weight: 700;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    #hud-boss-bar {
+      background: linear-gradient(90deg, #9c36b5, #f03e3e);
+      box-shadow: 0 0 10px rgba(240, 62, 62, 0.45);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top-Right: Mute Button & Badges */
+    #hud-tr {
+      order: 3;
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    #hud-mute-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(16, 21, 30, 0.82);
+      color: #f8f9fa;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      backdrop-filter: blur(5px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+      white-space: nowrap;
+    }
+
+    #hud-mute-btn:hover {
+      background: rgba(34, 43, 58, 0.92);
+      border-color: rgba(116, 192, 252, 0.6);
+    }
+
+    #hud-mute-btn:active {
+      transform: scale(0.96);
+    }
+
+    #hud-mute-btn.muted {
+      color: #ffa8a8;
+      border-color: rgba(255, 107, 107, 0.45);
+    }
+
+    .badge-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .hud-badge {
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #e9ecef;
+      white-space: nowrap;
+    }
+
+    /* Opening Mission Briefing Banner (flows cleanly below #hud-top) */
+    #hud-tutorial {
+      flex: 0 0 auto;
+      width: fit-content;
+      max-width: min(720px, calc(100vw - 24px));
+      margin: 6px auto 0;
+      padding: 7px 16px;
+      border-radius: 10px;
+      background: rgba(10, 18, 28, 0.82);
+      border: 1px solid rgba(102, 217, 232, 0.45);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+      text-align: center;
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.4;
+      color: #e7f5ff;
+      transition: opacity 0.25s ease;
+    }
+
+    /* Bottom Controls Hint (Desktop only) */
+    #hud-controls {
+      margin-top: auto;
+      margin-bottom: 12px;
+      align-self: center;
+      max-width: 95vw;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(12, 16, 23, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #ced4da;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      letter-spacing: 0.02em;
+    }
+
+    /* Bottom Touch Controls (Mobile / Coarse Pointer only) */
+    #hud-touch {
+      display: none;
+      margin-top: auto;
+      width: 100%;
+      padding: 0 10px calc(10px + env(safe-area-inset-bottom, 0px));
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .touch-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .touch-btn {
+      pointer-events: auto;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      cursor: pointer;
+      height: 50px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background: rgba(12, 18, 28, 0.8);
+      color: #f1f3f5;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      transition: transform 0.06s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    }
+
+    .touch-btn:active,
+    .touch-btn.pressed {
+      transform: scale(0.94);
+      background: rgba(34, 48, 70, 0.92);
+      border-color: rgba(116, 192, 252, 0.85);
+    }
+
+    .touch-steer {
+      min-width: 78px;
+    }
+
+    #touch-sling {
+      min-width: 64px;
+      color: #dee2e6;
+    }
+
+    #touch-sling.has-tether {
+      border-color: rgba(255, 169, 77, 0.9);
+      background: rgba(217, 102, 0, 0.36);
+      color: #fff3bf;
+      box-shadow: 0 0 14px rgba(255, 146, 43, 0.45);
+    }
+
+    #touch-ult {
+      min-width: 86px;
+    }
+
+    #touch-ult.ready {
+      border-color: rgba(102, 217, 232, 0.85);
+      background: rgba(16, 152, 173, 0.34);
+      color: #c5f6fa;
+      box-shadow: 0 0 14px rgba(102, 217, 232, 0.4);
+    }
+
+    #touch-ult.active {
+      border-color: rgba(255, 224, 102, 0.95);
+      background: rgba(240, 140, 0, 0.4);
+      color: #fff9db;
+      box-shadow: 0 0 14px rgba(255, 224, 102, 0.45);
+    }
+
+    #touch-ult.cd {
+      opacity: 0.72;
+      color: #adb5bd;
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+
+    @media (max-width: 760px), (pointer: coarse) {
+      #hud-controls {
+        display: none;
+      }
+      #hud-touch {
+        display: flex;
+      }
+    }
+
+    @media (max-width: 760px) {
+      #hud-top {
+        flex-wrap: wrap;
+        gap: 4px 6px;
+        padding: 4px 8px 0;
+      }
+
+      /* Row 1: Compact Timer/Boss + Mute/Badges */
+      #hud-tc {
+        order: 1;
+        flex: 1 1 56%;
+        max-width: none;
+        min-width: 0;
+        padding: 4px 8px;
+        gap: 2px;
+        border-radius: 8px;
+      }
+
+      .tc-top {
+        gap: 6px;
+      }
+
+      #hud-timer {
+        font-size: 14px;
+        line-height: 1.1;
+      }
+
+      #hud-act {
+        font-size: 11px;
+        line-height: 1.1;
+      }
+
+      #hud-boss-progress-wrap,
+      #hud-boss-hp-wrap {
+        gap: 2px;
+      }
+
+      #hud-progress-label,
+      .boss-label-row {
+        font-size: 10.5px;
+        line-height: 1.15;
+      }
+
+      #hud-tr {
+        order: 2;
+        flex: 0 0 auto;
+        gap: 3px;
+      }
+
+      #hud-mute-btn {
+        padding: 3px 8px;
+        font-size: 11px;
+        line-height: 1.2;
+        border-radius: 7px;
+      }
+
+      .badge-row {
+        gap: 4px;
+      }
+
+      .hud-badge {
+        padding: 2px 6px;
+        font-size: 10.5px;
+        line-height: 1.2;
+      }
+
+      /* Row 2: 2-Column Compact Vehicle Status Grid */
+      #hud-tl {
+        order: 3;
+        width: 100%;
+        padding: 4px 8px;
+        border-radius: 8px;
+        display: grid;
+        grid-template-columns: 1.08fr 0.92fr;
+        grid-template-rows: auto auto;
+        gap: 3px 10px;
+        align-items: center;
+      }
+
+      .tl-hp { grid-column: 1; grid-row: 1; }
+      .tl-temp { grid-column: 1; grid-row: 2; }
+      .tl-spine {
+        grid-column: 2;
+        grid-row: 1;
+        padding-top: 0;
+        border-top: none;
+      }
+      .tl-ult {
+        grid-column: 2;
+        grid-row: 2;
+        padding: 2px 6px;
+        font-size: 11px;
+        line-height: 1.15;
+      }
+
+      .stat-block {
+        gap: 1px;
+      }
+
+      .stat-row {
+        font-size: 10.5px;
+        line-height: 1.15;
+      }
+
+      .bar-track {
+        height: 5px;
+      }
+
+      #hud-spine-tag {
+        font-size: 10.5px;
+        line-height: 1.15;
+      }
+
+      #hud-spine-mods {
+        font-size: 10px;
+        line-height: 1.15;
+      }
+
+      #hud-ult-status {
+        font-size: 10.5px;
+      }
+
+      #hud-tutorial {
+        margin: 3px auto 0;
+        max-width: calc(100vw - 16px);
+        padding: 3px 9px;
+        font-size: 11px;
+        line-height: 1.25;
+        border-radius: 8px;
+      }
+    }
+  </style>
 </head>
 <body>
-<canvas id="c"></canvas>
-
-<div class="hud-top">
-  <div class="pill">貨物 <span id="cargoCount" class="accent">8 / 8</span><span id="cargoStatus" class="sub">安全</span></div>
-  <div class="pill">車隊隊形 <span id="formationName" class="accent">護衛陣</span><span id="formationBuff" class="sub">防搶貨・+35%修復</span></div>
-</div>
-
-<div class="hud-bottom" id="formationBar">
-  <button class="fm-btn" data-fm="column">
-    <div class="title"><span>縱列</span><span class="key">1</span></div>
-    <div class="desc">全速 +25%・甩開追兵</div>
-  </button>
-  <button class="fm-btn" data-fm="wedge">
-    <div class="title"><span>箭頭</span><span class="key">2</span></div>
-    <div class="desc">前衝 +40% 撞擊與火力</div>
-  </button>
-  <button class="fm-btn active" data-fm="guard">
-    <div class="title"><span>護衛陣</span><span class="key">3</span></div>
-    <div class="desc">包夾護貨・+35% 修復</div>
-  </button>
-  <button class="fm-btn" data-fm="spread">
-    <div class="title"><span>散開</span><span class="key">4</span></div>
-    <div class="desc">廣域射界・+35% 攻速</div>
-  </button>
-</div>
-
-<script>
-(() => {
-  'use strict';
-
-  const canvas = document.getElementById('c');
-  const ctx = canvas.getContext('2d');
-
-  // --- Constants & Projection ---
-  const COS30 = Math.cos(Math.PI / 6);
-  const SIN30 = 0.5;
-  const BASE_ROAD_SPEED = 46;
-  const GRAVITY = 38;
-  const MAX_ENEMIES = 13;
-
-  const SUN = normalize3(0.28, -0.46, 0.84);
-
-  let W = 1280;
-  let H = 720;
-  let DPR = 1;
-  let scale = 9;
-  let offscreenX = 140; // Dynamically computed so road & spawns are always beyond screen edges
-
-  function resize() {
-    DPR = Math.min(window.devicePixelRatio || 1, 2);
-    W = window.innerWidth || 1280;
-    H = window.innerHeight || 720;
-    canvas.width = Math.floor(W * DPR);
-    canvas.height = Math.floor(H * DPR);
-    scale = clamp(W / 80, 7.2, 10.8);
-    offscreenX = Math.ceil((Math.hypot(W, H) / scale) * 0.68) + 28;
-  }
-  if (typeof window !== 'undefined' && window.addEventListener) {
-    window.addEventListener('resize', resize);
-  }
-  resize();
-
-  // --- Math Helpers ---
-  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
-  function lerp(a, b, t) { return a + (b - a) * t; }
-  function rand(lo, hi) { return lo + Math.random() * (hi - lo); }
-  function randInt(lo, hi) { return Math.floor(rand(lo, hi + 1)); }
-  function normalize3(x, y, z) {
-    const l = Math.hypot(x, y, z) || 1;
-    return [x / l, y / l, z / l];
-  }
-
-  // --- Color Utilities ---
-  const colorCache = new Map();
-  function parseHex(hex) {
-    let c = colorCache.get(hex);
-    if (!c) {
-      const h = hex.startsWith('#') ? hex.slice(1) : hex;
-      c = [
-        parseInt(h.slice(0, 2), 16),
-        parseInt(h.slice(2, 4), 16),
-        parseInt(h.slice(4, 6), 16),
-      ];
-      colorCache.set(hex, c);
-    }
-    return c;
-  }
-
-  function shadeHex(hex, factor, alpha = 1) {
-    const [r, g, b] = parseHex(hex);
-    const rr = clamp(Math.round(r * factor), 0, 255);
-    const gg = clamp(Math.round(g * factor), 0, 255);
-    const bb = clamp(Math.round(b * factor), 0, 255);
-    if (alpha >= 0.999) return `rgb(${rr},${gg},${bb})`;
-    return `rgba(${rr},${gg},${bb},${alpha.toFixed(3)})`;
-  }
-
-  // --- Camera (NO screen shake) ---
-  const cam = {
-    x: -5.5,
-    y: 0,
-  };
-
-  function project(x, y, z) {
-    const dx = x - cam.x;
-    const dy = y - cam.y;
-    const sx = W * 0.54 + (dx - dy) * COS30 * scale;
-    const sy = H * 0.48 - (dx + dy) * SIN30 * scale - z * scale;
-    return [sx, sy];
-  }
-
-  // --- Render Queue (Painter's Algorithm) ---
-  const renderQueue = [];
-  function queueDraw(depth, fn) {
-    renderQueue.push({ depth, fn });
-  }
-
-  // --- Box Primitives ---
-  function drawShadow(cx, cy, z, lx, ly, yaw = 0) {
-    const h = Math.max(0, z);
-    const shrink = clamp(1 - h * 0.055, 0.32, 1);
-    const alpha = clamp(0.3 - h * 0.026, 0.06, 0.3);
-    const hlx = lx * 0.52 * shrink;
-    const hly = ly * 0.52 * shrink;
-    const cyaw = Math.cos(yaw);
-    const syaw = Math.sin(yaw);
-    const ox = h * 0.18;
-    const oy = h * 0.12;
-
-    const corners = [
-      [-hlx, -hly],
-      [hlx, -hly],
-      [hlx, hly],
-      [-hlx, hly],
-    ];
-    ctx.beginPath();
-    for (let i = 0; i < 4; i++) {
-      const rx = corners[i][0] * cyaw - corners[i][1] * syaw + cx + ox;
-      const ry = corners[i][0] * syaw + corners[i][1] * cyaw + cy + oy;
-      const [sx, sy] = project(rx, ry, 0.01);
-      if (i === 0) ctx.moveTo(sx, sy);
-      else ctx.lineTo(sx, sy);
-    }
-    ctx.closePath();
-    ctx.fillStyle = `rgba(38, 22, 10, ${alpha.toFixed(3)})`;
-    ctx.fill();
-  }
-
-  function drawBox(cx, cy, cz, lx, ly, lz, hex, alpha = 1, stroke = true) {
-    const x0 = cx - lx * 0.5, x1 = cx + lx * 0.5;
-    const y0 = cy - ly * 0.5, y1 = cy + ly * 0.5;
-    const z0 = cz - lz * 0.5, z1 = cz + lz * 0.5;
-
-    const p000 = project(x0, y0, z0);
-    const p100 = project(x1, y0, z0);
-    const p010 = project(x0, y1, z0);
-    const p001 = project(x0, y0, z1);
-    const p101 = project(x1, y0, z1);
-    const p011 = project(x0, y1, z1);
-    const p111 = project(x1, y1, z1);
-
-    const strokeStyle = stroke ? `rgba(18, 12, 8, ${(0.26 * alpha).toFixed(3)})` : null;
-    ctx.lineWidth = 0.85;
-
-    ctx.beginPath();
-    ctx.moveTo(p000[0], p000[1]);
-    ctx.lineTo(p010[0], p010[1]);
-    ctx.lineTo(p011[0], p011[1]);
-    ctx.lineTo(p001[0], p001[1]);
-    ctx.closePath();
-    ctx.fillStyle = shadeHex(hex, 0.6, alpha);
-    ctx.fill();
-    if (strokeStyle) { ctx.strokeStyle = strokeStyle; ctx.stroke(); }
-
-    ctx.beginPath();
-    ctx.moveTo(p000[0], p000[1]);
-    ctx.lineTo(p100[0], p100[1]);
-    ctx.lineTo(p101[0], p101[1]);
-    ctx.lineTo(p001[0], p001[1]);
-    ctx.closePath();
-    ctx.fillStyle = shadeHex(hex, 0.82, alpha);
-    ctx.fill();
-    if (strokeStyle) { ctx.strokeStyle = strokeStyle; ctx.stroke(); }
-
-    ctx.beginPath();
-    ctx.moveTo(p001[0], p001[1]);
-    ctx.lineTo(p101[0], p101[1]);
-    ctx.lineTo(p111[0], p111[1]);
-    ctx.lineTo(p011[0], p011[1]);
-    ctx.closePath();
-    ctx.fillStyle = shadeHex(hex, 1.08, alpha);
-    ctx.fill();
-    if (strokeStyle) { ctx.strokeStyle = strokeStyle; ctx.stroke(); }
-  }
-
-  const CUBE_VERTS = [
-    [-0.5, -0.5, -0.5],
-    [ 0.5, -0.5, -0.5],
-    [ 0.5,  0.5, -0.5],
-    [-0.5,  0.5, -0.5],
-    [-0.5, -0.5,  0.5],
-    [ 0.5, -0.5,  0.5],
-    [ 0.5,  0.5,  0.5],
-    [-0.5,  0.5,  0.5],
-  ];
-
-  const CUBE_FACES = [
-    { idx: [4, 5, 6, 7], n: [ 0,  0,  1] },
-    { idx: [0, 3, 2, 1], n: [ 0,  0, -1] },
-    { idx: [0, 1, 5, 4], n: [ 0, -1,  0] },
-    { idx: [2, 3, 7, 6], n: [ 0,  1,  0] },
-    { idx: [1, 2, 6, 5], n: [ 1,  0,  0] },
-    { idx: [3, 0, 4, 7], n: [-1,  0,  0] },
-  ];
-
-  function rotPoint(x, y, z, cr, sr, cp, sp, cy, sy) {
-    const y1 = y * cr - z * sr;
-    const z1 = y * sr + z * cr;
-    const x1 = x;
-    const x2 = x1 * cp + z1 * sp;
-    const z2 = -x1 * sp + z1 * cp;
-    const y2 = y1;
-    const x3 = x2 * cy - y2 * sy;
-    const y3 = x2 * sy + y2 * cy;
-    const z3 = z2;
-    return [x3, y3, z3];
-  }
-
-  function drawRotatedBox(cx, cy, cz, lx, ly, lz, roll, pitch, yaw, hex, alpha = 1, stroke = true) {
-    const cr = Math.cos(roll), sr = Math.sin(roll);
-    const cp = Math.cos(pitch), sp = Math.sin(pitch);
-    const cyw = Math.cos(yaw), syw = Math.sin(yaw);
-
-    const pts = new Array(8);
-    for (let i = 0; i < 8; i++) {
-      const v = CUBE_VERTS[i];
-      const [rx, ry, rz] = rotPoint(v[0] * lx, v[1] * ly, v[2] * lz, cr, sr, cp, sp, cyw, syw);
-      pts[i] = project(cx + rx, cy + ry, cz + rz);
-    }
-
-    const strokeStyle = stroke ? `rgba(18, 12, 8, ${(0.28 * alpha).toFixed(3)})` : null;
-    ctx.lineWidth = 0.85;
-
-    for (let f = 0; f < 6; f++) {
-      const face = CUBE_FACES[f];
-      const a = pts[face.idx[0]];
-      const b = pts[face.idx[1]];
-      const c = pts[face.idx[2]];
-      const d = pts[face.idx[3]];
-
-      const cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-      if (cross >= 0) continue;
-
-      const [nx, ny, nz] = rotPoint(face.n[0], face.n[1], face.n[2], cr, sr, cp, sp, cyw, syw);
-      const dot = nx * SUN[0] + ny * SUN[1] + nz * SUN[2];
-      const shade = clamp(0.68 + dot * 0.42, 0.45, 1.15);
-
-      ctx.beginPath();
-      ctx.moveTo(a[0], a[1]);
-      ctx.lineTo(b[0], b[1]);
-      ctx.lineTo(c[0], c[1]);
-      ctx.lineTo(d[0], d[1]);
-      ctx.closePath();
-      ctx.fillStyle = shadeHex(hex, shade, alpha);
-      ctx.fill();
-      if (strokeStyle) { ctx.strokeStyle = strokeStyle; ctx.stroke(); }
-    }
-  }
-
-  function drawVehiclePart(v, ox, oy, oz, lx, ly, lz, hex, extraYaw = 0) {
-    const cr = Math.cos(v.roll), sr = Math.sin(v.roll);
-    const cp = Math.cos(v.pitch), sp = Math.sin(v.pitch);
-    const cyw = Math.cos(v.yaw), syw = Math.sin(v.yaw);
-    const [rx, ry, rz] = rotPoint(ox, oy, oz, cr, sr, cp, sp, cyw, syw);
-    drawRotatedBox(
-      v.x + rx,
-      v.y + ry,
-      v.z + rz,
-      lx, ly, lz,
-      v.roll, v.pitch, v.yaw + extraYaw,
-      hex, 1, true
-    );
-  }
-
-  // --- Formation Definitions ---
-  const FORMATIONS = {
-    column: {
-      name: '縱列',
-      buffText: '全速 +25%・甩開追兵',
-      speedMult: 1.25,
-      fireRateMult: 1.0,
-      ramMult: 1.0,
-      repairMult: 0.9,
-      aoeMult: 1.0,
-      // Offsets relative to War Rig tanker (x=0.6, y=rigY)
-      slots: [
-        { dx:  12.5, dy:  0.2 }, // rammer ahead
-        { dx: -11.5, dy: -2.2 }, // sniper rear-right
-        { dx: -11.5, dy:  2.2 }, // support rear-left
-        { dx: -16.5, dy:  0.0 }, // bombardier far rear
-      ],
-    },
-    wedge: {
-      name: '箭頭',
-      buffText: '前衝 +40% 撞擊與火力',
-      speedMult: 1.08,
-      fireRateMult: 1.15,
-      ramMult: 1.4,
-      repairMult: 0.9,
-      aoeMult: 1.1,
-      slots: [
-        { dx:  12.0, dy:  0.0 }, // rammer spearhead
-        { dx:   7.5, dy: -6.2 }, // sniper right wing
-        { dx:   2.5, dy:  6.0 }, // support left wing
-        { dx:   7.5, dy:  6.2 }, // bombardier front-left wing
-      ],
-    },
-    guard: {
-      name: '護衛陣',
-      buffText: '防搶貨・+35% 修復',
-      speedMult: 0.88,
-      fireRateMult: 1.0,
-      ramMult: 1.15,
-      repairMult: 1.35,
-      aoeMult: 1.0,
-      slots: [
-        { dx:   2.2, dy: -5.4 }, // rammer right flank
-        { dx:   2.2, dy:  5.4 }, // sniper left flank
-        { dx:  -6.5, dy:  5.2 }, // support rear-left (close to rig)
-        { dx:  -6.5, dy: -5.2 }, // bombardier rear-right
-      ],
-    },
-    spread: {
-      name: '散開',
-      buffText: '廣域射界・+35% 攻速',
-      speedMult: 1.0,
-      fireRateMult: 1.35,
-      ramMult: 1.0,
-      repairMult: 0.85,
-      aoeMult: 1.25,
-      slots: [
-        { dx:   8.5, dy: -9.8 }, // rammer wide right-front
-        { dx:   6.0, dy:  9.8 }, // sniper wide left-front
-        { dx:  -8.5, dy:  9.4 }, // support wide left-rear
-        { dx: -10.0, dy: -9.4 }, // bombardier wide right-rear
-      ],
-    },
-  };
-
-  let currentFormation = 'guard';
-  let roadSpeed = BASE_ROAD_SPEED;
-
-  function setFormation(key) {
-    if (!FORMATIONS[key]) return;
-    currentFormation = key;
-    if (typeof document !== 'undefined') {
-      const fm = FORMATIONS[key];
-      const nameEl = document.getElementById('formationName');
-      const buffEl = document.getElementById('formationBuff');
-      if (nameEl) nameEl.textContent = fm.name;
-      if (buffEl) buffEl.textContent = fm.buffText;
-      const btns = document.querySelectorAll ? document.querySelectorAll('.fm-btn') : [];
-      for (let i = 0; i < btns.length; i++) {
-        btns[i].classList.toggle('active', btns[i].dataset.fm === key);
-      }
-    }
-  }
-
-  if (typeof document !== 'undefined' && document.getElementById) {
-    const bar = document.getElementById('formationBar');
-    if (bar && bar.addEventListener) {
-      bar.addEventListener('click', (ev) => {
-        const btn = ev.target && ev.target.closest ? ev.target.closest('.fm-btn') : null;
-        if (btn && btn.dataset && btn.dataset.fm) {
-          setFormation(btn.dataset.fm);
-        }
-      });
-    }
-  }
-  if (typeof window !== 'undefined' && window.addEventListener) {
-    window.addEventListener('keydown', (ev) => {
-      if (ev.key === '1') setFormation('column');
-      else if (ev.key === '2') setFormation('wedge');
-      else if (ev.key === '3') setFormation('guard');
-      else if (ev.key === '4') setFormation('spread');
-    });
-  }
-
-  // --- Scenery (Extended far beyond viewport on both sides) ---
-  const roadPatches = [];
-  const props = [];
-  const windLines = [];
-
-  function initScenery() {
-    const span = Math.max(offscreenX + 30, 175);
-    for (let i = 0; i < 46; i++) {
-      roadPatches.push({
-        x: rand(-span, span),
-        y: rand(-7.6, 7.6),
-        lx: rand(2.2, 6.5),
-        ly: rand(1.1, 3.0),
-        shade: rand(0.84, 0.96),
-      });
-    }
-
-    for (let i = 0; i < 42; i++) {
-      const side = i % 2 === 0 ? 1 : -1;
-      props.push({
-        kind: 'post',
-        x: rand(-span, span),
-        y: side * rand(9.8, 11.6),
-        lx: 0.45, ly: 0.45, lz: rand(1.6, 2.5),
-        color: '#6e3b23',
-      });
-    }
-
-    for (let i = 0; i < 60; i++) {
-      const side = Math.random() < 0.5 ? 1 : -1;
-      const lx = rand(1.4, 4.0);
-      const ly = rand(1.4, 3.6);
-      const lz = rand(1.0, 2.8);
-      props.push({
-        kind: 'rock',
-        x: rand(-span, span),
-        y: side * rand(12.0, 48),
-        lx, ly, lz,
-        topBlock: Math.random() < 0.58,
-        color: Math.random() < 0.5 ? '#a46838' : '#8f572e',
-      });
-    }
-
-    for (let i = 0; i < 14; i++) {
-      const side = Math.random() < 0.5 ? 1 : -1;
-      props.push({
-        kind: 'wreck',
-        x: rand(-span, span),
-        y: side * rand(13.0, 34),
-        lx: rand(2.4, 3.4),
-        ly: rand(1.4, 1.8),
-        lz: rand(0.9, 1.25),
-        yaw: rand(-0.6, 0.6),
-        roll: rand(-0.25, 0.25),
-        color: Math.random() < 0.5 ? '#5c3c2e' : '#4a3a33',
-      });
-    }
-
-    for (let i = 0; i < 140; i++) {
-      const onRoad = Math.random() < 0.2;
-      const side = Math.random() < 0.5 ? 1 : -1;
-      props.push({
-        kind: 'pebble',
-        x: rand(-span, span),
-        y: onRoad ? rand(-8.6, 8.6) : side * rand(9.4, 52),
-        lx: rand(0.28, 0.72),
-        ly: rand(0.28, 0.72),
-        lz: rand(0.16, 0.36),
-        color: Math.random() < 0.5 ? '#9c6638' : '#7d4f2a',
-      });
-    }
-
-    for (let i = 0; i < 20; i++) {
-      windLines.push({
-        x: rand(0, 1),
-        y: rand(0, 1),
-        len: rand(70, 180),
-        speed: rand(0.65, 1.3),
-        alpha: rand(0.05, 0.12),
-      });
-    }
-  }
-
-  let roadScroll = 0;
-
-  function updateScenery(dt) {
-    const fm = FORMATIONS[currentFormation];
-    roadSpeed = lerp(roadSpeed, BASE_ROAD_SPEED * fm.speedMult, clamp(dt * 3, 0, 1));
-    roadScroll = (roadScroll + roadSpeed * dt) % 10;
-
-    const minX = cam.x - offscreenX - 18;
-    const maxX = cam.x + offscreenX + 18;
-
-    for (let i = 0; i < roadPatches.length; i++) {
-      const p = roadPatches[i];
-      p.x -= roadSpeed * dt;
-      if (p.x < minX) {
-        p.x = maxX + rand(0, 22);
-        p.y = rand(-7.6, 7.6);
-      }
-    }
-
-    for (let i = 0; i < props.length; i++) {
-      const p = props[i];
-      p.x -= roadSpeed * dt;
-      if (p.x < minX) {
-        p.x = maxX + rand(0, 26);
-        if (p.kind === 'post') {
-          p.y = (p.y >= 0 ? 1 : -1) * rand(9.8, 11.6);
-        } else if (p.kind === 'rock') {
-          p.y = (Math.random() < 0.5 ? 1 : -1) * rand(12.0, 48);
-        } else if (p.kind === 'wreck') {
-          p.y = (Math.random() < 0.5 ? 1 : -1) * rand(13.0, 34);
-          p.yaw = rand(-0.6, 0.6);
-        } else if (p.kind === 'pebble') {
-          const onRoad = Math.random() < 0.2;
-          p.y = onRoad ? rand(-8.6, 8.6) : (Math.random() < 0.5 ? 1 : -1) * rand(9.4, 52);
-        }
-      }
-    }
-
-    for (let i = 0; i < windLines.length; i++) {
-      const w = windLines[i];
-      w.x -= w.speed * dt * 0.9;
-      w.y += w.speed * dt * 0.52;
-      if (w.x < -0.2 || w.y > 1.2) {
-        if (Math.random() < 0.5) {
-          w.x = rand(0.2, 1.2);
-          w.y = -0.1;
-        } else {
-          w.x = 1.15;
-          w.y = rand(-0.1, 0.8);
-        }
-      }
-    }
-  }
-
-  function drawGround() {
-    const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, '#bc8146');
-    bg.addColorStop(1, '#cf975c');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-
-    // Continuous highway strip far past BOTH off-screen edges (never cuts off in bottom-left)
-    const roadStart = cam.x - offscreenX - 60;
-    const roadEnd = cam.x + offscreenX + 60;
-
-    const r0 = project(roadStart, -9.2, 0);
-    const r1 = project(roadEnd, -9.2, 0);
-    const r2 = project(roadEnd, 9.2, 0);
-    const r3 = project(roadStart, 9.2, 0);
-    ctx.beginPath();
-    ctx.moveTo(r0[0], r0[1]);
-    ctx.lineTo(r1[0], r1[1]);
-    ctx.lineTo(r2[0], r2[1]);
-    ctx.lineTo(r3[0], r3[1]);
-    ctx.closePath();
-    ctx.fillStyle = '#8b6343';
-    ctx.fill();
-
-    // Road shoulders
-    ctx.strokeStyle = 'rgba(72, 44, 24, 0.45)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(r0[0], r0[1]);
-    ctx.lineTo(r1[0], r1[1]);
-    ctx.moveTo(r3[0], r3[1]);
-    ctx.lineTo(r2[0], r2[1]);
-    ctx.stroke();
-
-    // Cracked road patches
-    for (let i = 0; i < roadPatches.length; i++) {
-      const p = roadPatches[i];
-      if (p.x < roadStart || p.x > roadEnd) continue;
-      const a = project(p.x - p.lx * 0.5, p.y - p.ly * 0.5, 0);
-      const b = project(p.x + p.lx * 0.5, p.y - p.ly * 0.5, 0);
-      const c = project(p.x + p.lx * 0.5, p.y + p.ly * 0.5, 0);
-      const d = project(p.x - p.lx * 0.5, p.y + p.ly * 0.5, 0);
-      ctx.beginPath();
-      ctx.moveTo(a[0], a[1]);
-      ctx.lineTo(b[0], b[1]);
-      ctx.lineTo(c[0], c[1]);
-      ctx.lineTo(d[0], d[1]);
-      ctx.closePath();
-      ctx.fillStyle = shadeHex('#7a5438', p.shade, 0.5);
-      ctx.fill();
-    }
-
-    // Center dashed line extending seamlessly off-screen
-    ctx.strokeStyle = 'rgba(226, 196, 134, 0.55)';
-    ctx.lineWidth = Math.max(1.5, scale * 0.22);
-    const dashStart = Math.floor((roadStart) / 10) * 10 - roadScroll;
-    for (let x = dashStart; x < roadEnd; x += 10) {
-      const p0 = project(x, 0, 0);
-      const p1 = project(x + 4.4, 0, 0);
-      ctx.beginPath();
-      ctx.moveTo(p0[0], p0[1]);
-      ctx.lineTo(p1[0], p1[1]);
-      ctx.stroke();
-    }
-  }
-
-  function queueScenery() {
-    const minX = cam.x - offscreenX - 10;
-    const maxX = cam.x + offscreenX + 10;
-    for (let i = 0; i < props.length; i++) {
-      const p = props[i];
-      if (p.x < minX || p.x > maxX) continue;
-      const depth = p.x + p.y - p.lz * 0.1;
-      queueDraw(depth, () => {
-        if (p.kind === 'pebble') {
-          drawBox(p.x, p.y, p.lz * 0.5, p.lx, p.ly, p.lz, p.color, 1, false);
-        } else if (p.kind === 'post') {
-          drawShadow(p.x, p.y, 0.2, p.lx, p.ly, 0);
-          drawBox(p.x, p.y, p.lz * 0.5, p.lx, p.ly, p.lz, p.color, 1, true);
-        } else if (p.kind === 'rock') {
-          drawShadow(p.x, p.y, 0.2, p.lx, p.ly, 0);
-          drawBox(p.x, p.y, p.lz * 0.5, p.lx, p.ly, p.lz, p.color, 1, true);
-          if (p.topBlock) {
-            drawBox(
-              p.x + p.lx * 0.08,
-              p.y - p.ly * 0.06,
-              p.lz + p.lz * 0.26,
-              p.lx * 0.56,
-              p.ly * 0.56,
-              p.lz * 0.52,
-              '#b57542',
-              1,
-              true
-            );
-          }
-        } else if (p.kind === 'wreck') {
-          drawShadow(p.x, p.y, 0.2, p.lx, p.ly, p.yaw);
-          drawRotatedBox(p.x, p.y, p.lz * 0.45, p.lx, p.ly, p.lz, p.roll, 0.06, p.yaw, p.color, 1, true);
-        }
-      });
-    }
-  }
-
-  // --- Particles, Shockwaves, Debris (Lighter, Non-Obscuring Smoke!) ---
-  const particles = [];
-  const shockwaves = [];
-  const debris = [];
-  const repairBeams = [];
-  const harpoons = [];      // Physical chains/cables latching two vehicles together
-  const roadSpikes = [];    // Deployable metallic caltrops/spikes on the highway
-  const railBeams = [];     // Piercing sniper railgun beams
-  const napalmPatches = []; // Burning fire pools left on the road
-  const muzzleFlashes = []; // Bright gun muzzle flashes
-
-  function spawnParticle(opts) {
-    if (particles.length > 340) return;
-    particles.push({
-      x: opts.x, y: opts.y, z: opts.z,
-      vx: opts.vx || 0, vy: opts.vy || 0, vz: opts.vz || 0,
-      size: opts.size || 0.45,
-      grow: opts.grow || 0,
-      color: opts.color || '#d8b282',
-      alpha: opts.alpha !== undefined ? opts.alpha : 0.5,
-      life: 0,
-      maxLife: opts.maxLife || 0.5,
-      gravity: opts.gravity || 0,
-      drag: opts.drag !== undefined ? opts.drag : 1,
-      stroke: !!opts.stroke,
-    });
-  }
-
-  function spawnDust(x, y, z, size = 0.48, alpha = 0.32) {
-    spawnParticle({
-      x, y, z: Math.max(0.14, z),
-      vx: -roadSpeed * rand(0.65, 0.92),
-      vy: rand(-1.2, 1.2),
-      vz: rand(0.6, 1.6),
-      size,
-      grow: rand(0.6, 1.1),
-      color: Math.random() < 0.5 ? '#d4a36a' : '#c79258',
-      alpha,
-      maxLife: rand(0.32, 0.55),
-      drag: 0.94,
-    });
-  }
-
-  // Wispy, low-opacity smoke that trails behind rapidly so it NEVER blocks combat
-  function spawnSmoke(x, y, z, dark = true, size = 0.36) {
-    spawnParticle({
-      x: x + rand(-0.2, 0.2),
-      y: y + rand(-0.2, 0.2),
-      z,
-      vx: -roadSpeed * rand(0.75, 1.05),
-      vy: rand(-0.9, 0.9),
-      vz: rand(1.8, 3.6),
-      size,
-      grow: rand(0.45, 0.85),
-      color: dark ? (Math.random() < 0.5 ? '#35312e' : '#4a433e') : '#e9e4dc',
-      alpha: dark ? 0.26 : 0.32,
-      maxLife: rand(0.28, 0.52),
-      drag: 0.96,
-    });
-  }
-
-  function spawnFire(x, y, z, vx = 0, vy = 0, vz = 2.6, size = 0.45, maxLife = 0.26) {
-    const palette = ['#fff3b0', '#ffbe0b', '#fb5607', '#ff3b3b'];
-    spawnParticle({
-      x, y, z,
-      vx, vy, vz,
-      size,
-      grow: 0.4,
-      color: palette[randInt(0, palette.length - 1)],
-      alpha: 0.86,
-      maxLife,
-      drag: 0.92,
-    });
-  }
-
-  function spawnSparks(x, y, z, count = 7, colorOverride = null) {
-    for (let i = 0; i < count; i++) {
-      spawnParticle({
-        x, y, z,
-        vx: rand(-15, 10) - roadSpeed * 0.25,
-        vy: rand(-11, 11),
-        vz: rand(5, 13),
-        size: rand(0.16, 0.28),
-        grow: -0.2,
-        color: colorOverride || (Math.random() < 0.5 ? '#fff3b0' : '#ff922b'),
-        alpha: 1,
-        maxLife: rand(0.2, 0.4),
-        gravity: GRAVITY * 0.8,
-      });
-    }
-  }
-
-  function spawnExplosion(x, y, z, power = 1.0) {
-    // Ground shockwave ring
-    shockwaves.push({
-      x, y,
-      radius: 0.7 * power,
-      maxRadius: 7.5 * power,
-      life: 0,
-      maxLife: 0.4 + 0.08 * power,
-      color: '255, 224, 102',
-    });
-
-    // Flash core
-    for (let i = 0; i < Math.round(4 * power); i++) {
-      spawnParticle({
-        x: x + rand(-0.4, 0.4) * power,
-        y: y + rand(-0.4, 0.4) * power,
-        z: z + rand(0.2, 0.9) * power,
-        vx: -roadSpeed * 0.2 + rand(-2, 2),
-        vy: rand(-2, 2),
-        vz: rand(1, 4),
-        size: rand(0.9, 1.4) * power,
-        grow: 2.0 * power,
-        color: '#fff9db',
-        alpha: 0.92,
-        maxLife: rand(0.12, 0.2),
-      });
-    }
-
-    // Fireball cubes
-    for (let i = 0; i < Math.round(10 * power); i++) {
-      const ang = rand(0, Math.PI * 2);
-      const spd = rand(3, 10) * power;
-      spawnParticle({
-        x: x + rand(-0.5, 0.5) * power,
-        y: y + rand(-0.5, 0.5) * power,
-        z: z + rand(0.2, 0.8) * power,
-        vx: Math.cos(ang) * spd - roadSpeed * 0.35,
-        vy: Math.sin(ang) * spd,
-        vz: rand(2.5, 9.5) * power,
-        size: rand(0.6, 1.15) * power,
-        grow: rand(0.5, 1.1) * power,
-        color: Math.random() < 0.5 ? '#ff922b' : '#ff3b3b',
-        alpha: 0.85,
-        maxLife: rand(0.24, 0.46),
-        drag: 0.9,
-      });
-    }
-
-    // Light trailing smoke puffs (kept transparent & swept backward so combat stays clear)
-    for (let i = 0; i < Math.round(6 * power); i++) {
-      spawnParticle({
-        x: x + rand(-0.6, 0.6) * power,
-        y: y + rand(-0.6, 0.6) * power,
-        z: z + rand(0.4, 1.2) * power,
-        vx: -roadSpeed * rand(0.65, 0.95) + rand(-2, 2),
-        vy: rand(-2, 2),
-        vz: rand(3, 7) * power,
-        size: rand(0.55, 0.95) * power,
-        grow: rand(0.6, 1.1) * power,
-        color: '#342f2c',
-        alpha: 0.28,
-        maxLife: rand(0.38, 0.65),
-        drag: 0.95,
-      });
-    }
-
-    // Flying bouncing debris
-    const count = Math.round(7 * power);
-    for (let i = 0; i < count; i++) {
-      const isTire = i < 2;
-      const ang = rand(0, Math.PI * 2);
-      const spd = rand(7, 19) * power;
-      debris.push({
-        x, y, z: Math.max(0.5, z + 0.4),
-        vx: Math.cos(ang) * spd - roadSpeed * 0.3,
-        vy: Math.sin(ang) * spd,
-        vz: rand(9, 19) * power,
-        lx: isTire ? 0.55 : rand(0.35, 0.85),
-        ly: isTire ? 0.34 : rand(0.28, 0.6),
-        lz: isTire ? 0.55 : rand(0.2, 0.48),
-        roll: rand(0, 6.28),
-        pitch: rand(0, 6.28),
-        yaw: rand(0, 6.28),
-        vroll: rand(-14, 14),
-        vpitch: rand(-14, 14),
-        vyaw: rand(-10, 10),
-        color: isTire ? '#212529' : (Math.random() < 0.5 ? '#5c3d2e' : '#862e2e'),
-        life: 0,
-        maxLife: rand(1.1, 1.9),
-        bounces: 0,
-      });
-    }
-  }
-
-  function updateParticlesAndDebris(dt) {
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.life += dt;
-      if (p.life >= p.maxLife) {
-        particles.splice(i, 1);
-        continue;
-      }
-      p.vz -= p.gravity * dt;
-      const dragPow = Math.pow(p.drag, dt * 60);
-      p.vx *= dragPow;
-      p.vy *= dragPow;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.z = Math.max(0.08, p.z + p.vz * dt);
-      p.size = Math.max(0.06, p.size + p.grow * dt);
-    }
-
-    for (let i = shockwaves.length - 1; i >= 0; i--) {
-      const s = shockwaves[i];
-      s.life += dt;
-      s.x -= roadSpeed * dt * 0.55;
-      if (s.life >= s.maxLife) {
-        shockwaves.splice(i, 1);
-      } else {
-        const t = s.life / s.maxLife;
-        s.radius = lerp(0.7, s.maxRadius, 1 - Math.pow(1 - t, 2));
-      }
-    }
-
-    for (let i = debris.length - 1; i >= 0; i--) {
-      const d = debris[i];
-      d.life += dt;
-      if (d.life >= d.maxLife || d.x < cam.x - offscreenX - 15) {
-        debris.splice(i, 1);
-        continue;
-      }
-      d.vz -= GRAVITY * dt;
-      d.x += d.vx * dt;
-      d.y += d.vy * dt;
-      d.z += d.vz * dt;
-      d.roll += d.vroll * dt;
-      d.pitch += d.vpitch * dt;
-      d.yaw += d.vyaw * dt;
-
-      if (d.z <= d.lz * 0.5) {
-        d.z = d.lz * 0.5;
-        if (Math.abs(d.vz) > 3.5 && d.bounces < 3) {
-          d.vz = -d.vz * 0.5;
-          d.vx = d.vx * 0.7 - roadSpeed * 0.25;
-          d.vy *= 0.72;
-          d.bounces++;
-          spawnDust(d.x, d.y, 0.2, 0.4, 0.3);
-        } else {
-          d.vz = 0;
-          d.vx = lerp(d.vx, -roadSpeed, dt * 6);
-          d.vy *= 0.85;
-          d.vroll *= 0.8;
-          d.vpitch *= 0.8;
-        }
-      }
-    }
-
-    for (let i = repairBeams.length - 1; i >= 0; i--) {
-      repairBeams[i].life += dt;
-      if (repairBeams[i].life >= repairBeams[i].maxLife) repairBeams.splice(i, 1);
-    }
-
-    for (let i = railBeams.length - 1; i >= 0; i--) {
-      railBeams[i].life += dt;
-      if (railBeams[i].life >= railBeams[i].maxLife) railBeams.splice(i, 1);
-    }
-
-    for (let i = muzzleFlashes.length - 1; i >= 0; i--) {
-      muzzleFlashes[i].life += dt;
-      if (muzzleFlashes[i].life >= muzzleFlashes[i].maxLife) muzzleFlashes.splice(i, 1);
-    }
-
-    // Harpoon cables: pull & slow latched target, snap if either car is gone
-    for (let i = harpoons.length - 1; i >= 0; i--) {
-      const h = harpoons[i];
-      h.life += dt;
-      const srcAlive = h.src && (h.src.hp === undefined || h.src.hp > 0) && (h.friendly || enemies.includes(h.src));
-      const dstAlive = h.dst && (h.dst.hp === undefined || h.dst.hp > 0) && (!h.friendly || enemies.includes(h.dst));
-      if (h.life >= h.maxLife || !srcAlive || !dstAlive) {
-        harpoons.splice(i, 1);
-        continue;
-      }
-      if (h.friendly) {
-        // Friendly cryo-harpoon yanks enemy backward & slows it!
-        h.dst.slowTimer = Math.max(h.dst.slowTimer, 0.6);
-        h.dst.vx -= 14 * dt;
-        h.dst.hp -= 5 * dt;
-        if (h.dst.hp <= 0) killEnemy(h.dst);
-      } else {
-        // Enemy iron harpoon tugs at friendly escort/rig
-        if (h.dst.slowTimer !== undefined) {
-          h.dst.slowTimer = Math.max(h.dst.slowTimer, 0.5);
-        }
-        if (h.dst.name === 'cargo') {
-          cargoDamageAccum += 4.5 * dt;
-        }
-      }
-    }
-
-    // Road Spikes (地刺): scroll with road, puncture & slow enemies driving over them
-    const minX = cam.x - offscreenX - 15;
-    for (let i = roadSpikes.length - 1; i >= 0; i--) {
-      const sp = roadSpikes[i];
-      sp.x -= roadSpeed * dt;
-      sp.life += dt;
-      if (sp.x < minX || sp.life > 7 || sp.hits <= 0) {
-        roadSpikes.splice(i, 1);
-        continue;
-      }
-      for (let j = enemies.length - 1; j >= 0; j--) {
-        const e = enemies[j];
-        if (Math.abs(e.x - sp.x) < 1.8 && Math.abs(e.y - sp.y) < sp.width * 0.5 + e.ly * 0.45) {
-          e.slowTimer = Math.max(e.slowTimer, 2.4);
-          e.vx -= 12;
-          e.vy += (Math.random() < 0.5 ? 1 : -1) * 6;
-          spawnSparks(e.x, e.y, 0.35, 9, '#ffd43b');
-          damageEnemy(e, 22);
-          sp.hits--;
-          if (sp.hits <= 0) break;
-        }
-      }
-    }
-
-    // Napalm Fire Patches on asphalt
-    for (let i = napalmPatches.length - 1; i >= 0; i--) {
-      const np = napalmPatches[i];
-      np.life += dt;
-      np.x -= roadSpeed * dt * 0.72;
-      np.tick -= dt;
-      if (np.life >= np.maxLife || np.x < minX) {
-        napalmPatches.splice(i, 1);
-        continue;
-      }
-      if (np.tick <= 0) {
-        np.tick = 0.14;
-        spawnFire(np.x + rand(-np.r * 0.6, np.r * 0.6), np.y + rand(-np.r * 0.6, np.r * 0.6), 0.25, -roadSpeed * 0.3, 0, rand(1.5, 3.2), 0.45, 0.22);
-        for (let j = enemies.length - 1; j >= 0; j--) {
-          const e = enemies[j];
-          if (Math.hypot(e.x - np.x, e.y - np.y) < np.r) {
-            damageEnemy(e, 6);
-          }
-        }
-      }
-    }
-  }
-
-  function drawShockwaves() {
-    // Ground napalm patches
-    for (let i = 0; i < napalmPatches.length; i++) {
-      const np = napalmPatches[i];
-      const a = clamp(1 - np.life / np.maxLife, 0, 1) * 0.48;
-      const segs = 14;
-      ctx.beginPath();
-      for (let k = 0; k <= segs; k++) {
-        const ang = (k / segs) * Math.PI * 2;
-        const [sx, sy] = project(np.x + Math.cos(ang) * np.r, np.y + Math.sin(ang) * np.r, 0.03);
-        if (k === 0) ctx.moveTo(sx, sy);
-        else ctx.lineTo(sx, sy);
-      }
-      ctx.closePath();
-      ctx.fillStyle = `rgba(255, 94, 20, ${a.toFixed(3)})`;
-      ctx.fill();
-    }
-
-    // Road Spikes (地刺 strips on asphalt)
-    for (let i = 0; i < roadSpikes.length; i++) {
-      const sp = roadSpikes[i];
-      const p0 = project(sp.x, sp.y - sp.width * 0.5, 0.06);
-      const p1 = project(sp.x, sp.y + sp.width * 0.5, 0.06);
-      ctx.strokeStyle = '#343a40';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(p0[0], p0[1]);
-      ctx.lineTo(p1[0], p1[1]);
-      ctx.stroke();
-
-      // Metallic spike teeth
-      const teeth = 5;
-      for (let t = 0; t < teeth; t++) {
-        const ty = sp.y - sp.width * 0.44 + (t / (teeth - 1)) * sp.width * 0.88;
-        const base = project(sp.x, ty, 0.06);
-        const tip = project(sp.x, ty, 0.62);
-        ctx.strokeStyle = '#f8f9fa';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(base[0], base[1]);
-        ctx.lineTo(tip[0], tip[1]);
-        ctx.stroke();
-      }
-    }
-
-    // Mortar landing reticles on ground
-    for (let i = 0; i < shells.length; i++) {
-      const s = shells[i];
-      const segs = 16;
-      ctx.beginPath();
-      for (let k = 0; k <= segs; k++) {
-        const ang = (k / segs) * Math.PI * 2;
-        const [sx, sy] = project(s.tx + Math.cos(ang) * 2.1, s.ty + Math.sin(ang) * 2.1, 0.04);
-        if (k === 0) ctx.moveTo(sx, sy);
-        else ctx.lineTo(sx, sy);
-      }
-      ctx.closePath();
-      ctx.strokeStyle = s.friendly ? 'rgba(255, 212, 59, 0.45)' : 'rgba(255, 77, 77, 0.55)';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-    }
-
-    for (let i = 0; i < shockwaves.length; i++) {
-      const s = shockwaves[i];
-      const t = s.life / s.maxLife;
-      const alpha = (1 - t) * 0.75;
-      const segs = 22;
-      ctx.beginPath();
-      for (let k = 0; k <= segs; k++) {
-        const a = (k / segs) * Math.PI * 2;
-        const [sx, sy] = project(s.x + Math.cos(a) * s.radius, s.y + Math.sin(a) * s.radius, 0.05);
-        if (k === 0) ctx.moveTo(sx, sy);
-        else ctx.lineTo(sx, sy);
-      }
-      ctx.closePath();
-      ctx.strokeStyle = `rgba(${s.color}, ${alpha.toFixed(3)})`;
-      ctx.lineWidth = Math.max(1.4, (1 - t) * 4.5);
-      ctx.stroke();
-    }
-  }
-
-  function queueParticlesAndDebris() {
-    for (let i = 0; i < particles.length; i++) {
-      const p = particles[i];
-      const t = p.life / p.maxLife;
-      const a = p.alpha * (1 - t);
-      if (a <= 0.02) continue;
-      const depth = p.x + p.y - p.z * 0.2;
-      queueDraw(depth, () => {
-        drawBox(p.x, p.y, p.z, p.size, p.size, p.size, p.color, a, p.stroke);
-      });
-    }
-
-    for (let i = 0; i < debris.length; i++) {
-      const d = debris[i];
-      const depth = d.x + d.y - d.z * 0.2;
-      queueDraw(depth, () => {
-        drawShadow(d.x, d.y, d.z, d.lx, d.ly, d.yaw);
-        drawRotatedBox(d.x, d.y, d.z, d.lx, d.ly, d.lz, d.roll, d.pitch, d.yaw, d.color, 1, true);
-      });
-    }
-
-    // Muzzle flashes
-    for (let i = 0; i < muzzleFlashes.length; i++) {
-      const mf = muzzleFlashes[i];
-      const a = 1 - mf.life / mf.maxLife;
-      queueDraw(mf.x + mf.y - mf.z * 0.3, () => {
-        drawBox(mf.x, mf.y, mf.z, mf.size, mf.size, mf.size, mf.color, a, false);
-      });
-    }
-
-    // Harpoon cables (physical iron chains & friendly cryo-tethers)
-    for (let i = 0; i < harpoons.length; i++) {
-      const h = harpoons[i];
-      const depth = (h.src.x + h.dst.x) * 0.5 + (h.src.y + h.dst.y) * 0.5 - 1.2;
-      queueDraw(depth, () => {
-        const p0 = project(h.src.x, h.src.y, h.src.z + 0.65);
-        const p1 = project(h.dst.x, h.dst.y, h.dst.z + 0.65);
-        // Outer glow / shadow cable
-        ctx.strokeStyle = h.friendly ? 'rgba(151, 117, 250, 0.85)' : 'rgba(33, 37, 41, 0.9)';
-        ctx.lineWidth = h.friendly ? 3.5 : 3.2;
-        ctx.beginPath();
-        ctx.moveTo(p0[0], p0[1]);
-        ctx.lineTo(p1[0], p1[1]);
-        ctx.stroke();
-
-        // Inner highlight / metallic chain links
-        ctx.strokeStyle = h.friendly ? '#e5dbff' : '#ffd43b';
-        ctx.lineWidth = 1.4;
-        ctx.setLineDash([5, 4]);
-        ctx.beginPath();
-        ctx.moveTo(p0[0], p0[1]);
-        ctx.lineTo(p1[0], p1[1]);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      });
-    }
-
-    // Piercing Sniper Railgun Beams
-    for (let i = 0; i < railBeams.length; i++) {
-      const rb = railBeams[i];
-      const a = 1 - rb.life / rb.maxLife;
-      const depth = (rb.x0 + rb.x1) * 0.5 + (rb.y0 + rb.y1) * 0.5 - 1.6;
-      queueDraw(depth, () => {
-        const p0 = project(rb.x0, rb.y0, rb.z0);
-        const p1 = project(rb.x1, rb.y1, rb.z1);
-        ctx.strokeStyle = `rgba(99, 230, 190, ${(a * 0.85).toFixed(3)})`;
-        ctx.lineWidth = 5.5 * a;
-        ctx.beginPath();
-        ctx.moveTo(p0[0], p0[1]);
-        ctx.lineTo(p1[0], p1[1]);
-        ctx.stroke();
-
-        ctx.strokeStyle = `rgba(255, 255, 255, ${a.toFixed(3)})`;
-        ctx.lineWidth = 2.0 * a;
-        ctx.beginPath();
-        ctx.moveTo(p0[0], p0[1]);
-        ctx.lineTo(p1[0], p1[1]);
-        ctx.stroke();
-      });
-    }
-
-    // Green Repair Beams
-    for (let i = 0; i < repairBeams.length; i++) {
-      const rb = repairBeams[i];
-      const a = 1 - rb.life / rb.maxLife;
-      const depth = (rb.x0 + rb.x1) * 0.5 + (rb.y0 + rb.y1) * 0.5 - 1.5;
-      queueDraw(depth, () => {
-        const p0 = project(rb.x0, rb.y0, rb.z0);
-        const p1 = project(rb.x1, rb.y1, rb.z1);
-        ctx.strokeStyle = `rgba(105, 219, 124, ${(a * 0.9).toFixed(3)})`;
-        ctx.lineWidth = 3.6;
-        ctx.beginPath();
-        ctx.moveTo(p0[0], p0[1]);
-        ctx.lineTo(p1[0], p1[1]);
-        ctx.stroke();
-      });
-    }
-  }
-
-  // --- Cargo System (On War Rig + Dropped Crates on Road + Stolen by Enemies) ---
-  const MAX_CARGO = 8;
-  // 8 visible crate slots on the middle Cargo Trailer (2 rows x 4 cols)
-  const cargoSlots = [];
-  for (let row = 0; row < 2; row++) {
-    for (let col = 0; col < 4; col++) {
-      cargoSlots.push({
-        ox: -1.95 + col * 1.3,
-        oy: row === 0 ? -0.58 : 0.58,
-        oz: 1.35,
-        present: true,
-        color: (row + col) % 2 === 0 ? '#ffd43b' : '#f59f00',
-      });
-    }
-  }
-  const droppedCrates = []; // Crates knocked off onto the road
-  let cargoDamageAccum = 0;
-  let lastCargoAlert = '安全';
-  let cargoAlertTimer = 0;
-
-  function countCargoOnRig() {
-    let n = 0;
-    for (let i = 0; i < cargoSlots.length; i++) if (cargoSlots[i].present) n++;
-    return n;
-  }
-
-  function updateCargoHUD() {
-    if (typeof document === 'undefined') return;
-    const countEl = document.getElementById('cargoCount');
-    const statusEl = document.getElementById('cargoStatus');
-    const onRig = countCargoOnRig();
-    if (countEl) countEl.textContent = `${onRig} / ${MAX_CARGO}`;
-    if (statusEl) {
-      if (cargoAlertTimer > 0) statusEl.textContent = lastCargoAlert;
-      else if (onRig === MAX_CARGO) statusEl.textContent = '完整';
-      else if (onRig >= 4) statusEl.textContent = `已損失 ${MAX_CARGO - onRig} 箱`;
-      else statusEl.textContent = '危急！';
-    }
-  }
-
-  function setCargoAlert(msg) {
-    lastCargoAlert = msg;
-    cargoAlertTimer = 2.6;
-    updateCargoHUD();
-  }
-
-  function dropOneCargoCrate(reasonText, impulseY = 0) {
-    // Pick a present slot to knock loose
-    const present = cargoSlots.filter(s => s.present);
-    if (present.length === 0) return null;
-    const slot = present[randInt(0, present.length - 1)];
-    slot.present = false;
-    const trailer = rigCars[1];
-    const crate = {
-      x: trailer.x + slot.ox,
-      y: trailer.y + slot.oy,
-      z: trailer.z + slot.oz,
-      vx: -rand(5, 11),
-      vy: impulseY || (Math.random() < 0.5 ? 1 : -1) * rand(4.5, 8.5),
-      vz: rand(7.5, 12.5),
-      roll: rand(0, 6.28),
-      pitch: rand(0, 6.28),
-      yaw: rand(0, 6.28),
-      vroll: rand(-8, 8),
-      vpitch: rand(-8, 8),
-      color: slot.color,
-      bounces: 0,
-      life: 0,
-    };
-    droppedCrates.push(crate);
-    spawnSparks(crate.x, crate.y, crate.z, 6, '#ffd43b');
-    setCargoAlert(reasonText);
-    return crate;
-  }
-
-  function stealOneCargoCrate(thief) {
-    const present = cargoSlots.filter(s => s.present);
-    if (present.length === 0) return false;
-    const slot = present[randInt(0, present.length - 1)];
-    slot.present = false;
-    thief.carryingCargo = slot.color;
-    thief.state = 'flee';
-    thief.stateTimer = 8.0;
-    spawnSparks(thief.x, thief.y, thief.z + 1.0, 8, '#ffd43b');
-    setCargoAlert('貨物被劫走！');
-    return true;
-  }
-
-  function returnOneCargoCrate(color) {
-    for (let i = 0; i < cargoSlots.length; i++) {
-      if (!cargoSlots[i].present) {
-        cargoSlots[i].present = true;
-        cargoSlots[i].color = color || '#ffd43b';
-        setCargoAlert('護衛奪回貨物！');
-        return true;
-      }
-    }
-    return false;
-  }
-
-  function updateDroppedCrates(dt) {
-    if (cargoAlertTimer > 0) {
-      cargoAlertTimer -= dt;
-      if (cargoAlertTimer <= 0) updateCargoHUD();
-    }
-
-    const minX = cam.x - offscreenX - 15;
-    for (let i = droppedCrates.length - 1; i >= 0; i--) {
-      const c = droppedCrates[i];
-      c.life += dt;
-      c.vz -= GRAVITY * dt;
-      c.x += c.vx * dt;
-      c.y += c.vy * dt;
-      c.z += c.vz * dt;
-      c.roll += c.vroll * dt;
-      c.pitch += c.vpitch * dt;
-
-      if (c.z <= 0.45) {
-        c.z = 0.45;
-        if (Math.abs(c.vz) > 2.5 && c.bounces < 2) {
-          c.vz = -c.vz * 0.45;
-          c.vx = lerp(c.vx, -roadSpeed * 0.5, 0.35);
-          c.vy *= 0.65;
-          c.bounces++;
-          spawnDust(c.x, c.y, 0.2, 0.45, 0.35);
-        } else {
-          c.vz = 0;
-          c.vx = lerp(c.vx, -roadSpeed * 0.45, dt * 3.5);
-          c.vy *= 0.88;
-          c.vroll *= 0.8;
-          c.vpitch *= 0.8;
-        }
-      }
-
-      // Friendly escort touching a dropped crate recovers it!
-      let recovered = false;
-      for (let e = 0; e < escorts.length; e++) {
-        const es = escorts[e];
-        if (Math.hypot(es.x - c.x, es.y - c.y) < 3.4) {
-          returnOneCargoCrate(c.color);
-          spawnSparks(es.x, es.y, es.z + 1.0, 6, '#69db7c');
-          recovered = true;
-          break;
-        }
-      }
-      if (recovered) {
-        droppedCrates.splice(i, 1);
-        continue;
-      }
-
-      if (c.x < minX || c.life > 12) {
-        droppedCrates.splice(i, 1);
-        setCargoAlert('貨物遺失在公路上');
-      }
-    }
-  }
-
-  function queueDroppedCrates() {
-    for (let i = 0; i < droppedCrates.length; i++) {
-      const c = droppedCrates[i];
-      const depth = c.x + c.y - c.z * 0.15;
-      queueDraw(depth, () => {
-        drawShadow(c.x, c.y, c.z, 0.95, 0.95, c.yaw);
-        drawRotatedBox(c.x, c.y, c.z, 0.92, 0.88, 0.82, c.roll, c.pitch, c.yaw, c.color, 1, true);
-      });
-    }
-  }
-
-  // --- Protagonist: Articulated Cargo War Rig (3 Cars) ---
-  const rigCars = [
-    {
-      name: 'cab',
-      x: 7.4, y: 0, z: 0.9,
-      vx: 0, vy: 0, yaw: 0, roll: 0, pitch: 0,
-      lx: 4.5, ly: 2.35, lz: 1.85,
-      mass: 22,
-      hp: 300, maxHp: 300,
-      color: '#22b8cf',
-      turretYaw: 0,
-      fireCd: 0,
-      altBarrel: 1,
-      bouncePhase: 0,
-      dustTimer: 0,
-      hitFlash: 0,
-    },
-    {
-      name: 'cargo',
-      x: 0.4, y: 0, z: 0.85,
-      vx: 0, vy: 0, yaw: 0, roll: 0, pitch: 0,
-      lx: 6.2, ly: 2.55, lz: 1.45,
-      mass: 26,
-      hp: 350, maxHp: 350,
-      color: '#15aabf',
-      bouncePhase: 1.7,
-      dustTimer: 0,
-      hitFlash: 0,
-    },
-    {
-      name: 'tail',
-      x: -6.2, y: 0, z: 0.85,
-      vx: 0, vy: 0, yaw: 0, roll: 0, pitch: 0,
-      lx: 4.1, ly: 2.25, lz: 1.65,
-      mass: 18,
-      hp: 260, maxHp: 260,
-      color: '#0c8599',
-      turretYaw: Math.PI,
-      fireCd: 0.2,
-      bouncePhase: 3.4,
-      dustTimer: 0,
-      hitFlash: 0,
-    },
-  ];
-
-  // --- Four Specialized Escort Vehicles ---
-  // Roles:
-  // 0: rammer    (近戰衝撞 — heavy plow, charges & rams enemies sideways)
-  // 1: sniper    (遠戰狙擊 — long-range high-velocity railgun, prioritizes cargo thieves & bosses)
-  // 2: support   (緩速＋修復 — fires cryo/oil slow bolts + green repair beam to heal convoy)
-  // 3: bombardier(範圍攻擊 — parabolic AoE mortar + side flame burst)
-  const escorts = [
-    {
-      id: 'rammer',
-      role: 'rammer',
-      x: 2.2, y: -5.4, z: 0.72,
-      vx: 0, vy: 0, yaw: 0, roll: 0, pitch: 0,
-      lx: 2.85, ly: 1.75, lz: 1.18,
-      mass: 8.5,
-      hp: 150, maxHp: 150,
-      color: '#339af0',
-      trimColor: '#74c0fc',
-      turretYaw: 0,
-      fireCd: 0,
-      ramCd: 0,
-      bouncePhase: 0.5,
-      dustTimer: 0,
-      hitFlash: 0,
-      slowTimer: 0,
-    },
-    {
-      id: 'sniper',
-      role: 'sniper',
-      x: 2.2, y: 5.4, z: 0.65,
-      vx: 0, vy: 0, yaw: 0, roll: 0, pitch: 0,
-      lx: 2.75, ly: 1.55, lz: 1.05,
-      mass: 4.5,
-      hp: 110, maxHp: 110,
-      color: '#20c997',
-      trimColor: '#63e6be',
-      turretYaw: Math.PI,
-      fireCd: 0.2,
-      bouncePhase: 1.9,
-      dustTimer: 0,
-      hitFlash: 0,
-      slowTimer: 0,
-    },
-    {
-      id: 'support',
-      role: 'support',
-      x: -6.5, y: 5.2, z: 0.72,
-      vx: 0, vy: 0, yaw: 0, roll: 0, pitch: 0,
-      lx: 2.85, ly: 1.65, lz: 1.2,
-      mass: 5.5,
-      hp: 125, maxHp: 125,
-      color: '#51cf66',
-      trimColor: '#b2f2bb',
-      turretYaw: Math.PI,
-      fireCd: 0.4,
-      repairCd: 0.5,
-      bouncePhase: 3.1,
-      dustTimer: 0,
-      hitFlash: 0,
-      slowTimer: 0,
-    },
-    {
-      id: 'bombardier',
-      role: 'bombardier',
-      x: -6.5, y: -5.2, z: 0.78,
-      vx: 0, vy: 0, yaw: 0, roll: 0, pitch: 0,
-      lx: 3.05, ly: 1.82, lz: 1.32,
-      mass: 7.0,
-      hp: 135, maxHp: 135,
-      color: '#1098ad',
-      trimColor: '#ffd43b',
-      turretYaw: Math.PI,
-      fireCd: 0.7,
-      flameTimer: 0,
-      bouncePhase: 4.4,
-      dustTimer: 0,
-      hitFlash: 0,
-      slowTimer: 0,
-    },
-  ];
-
-  const leadHistory = [];
-  let rigTime = 0;
-
-  function damageRigCar(car, dmg, hitY = 0) {
-    car.hp = Math.max(40, car.hp - dmg);
-    car.hitFlash = 0.08;
-    if (car.name === 'cargo') {
-      cargoDamageAccum += dmg;
-      // Intense attack shakes a cargo crate loose!
-      if (cargoDamageAccum >= 38) {
-        cargoDamageAccum = 0;
-        dropOneCargoCrate('遭受猛烈攻擊，貨物掉落！', hitY >= 0 ? -6.5 : 6.5);
-      }
-    }
-  }
-
-  function updateRig(dt) {
-    rigTime += dt;
-
-    const cab = rigCars[0];
-    const targetY = Math.sin(rigTime * 0.45) * 2.4 + Math.sin(rigTime * 0.95) * 0.9;
-    const prevY = cab.y;
-    cab.y = lerp(cab.y, targetY, clamp(dt * 2.2, 0, 1));
-    cab.vy = (cab.y - prevY) / Math.max(dt, 0.001);
-    cab.yaw = clamp(cab.vy * 0.045, -0.24, 0.24);
-    cab.roll = clamp(-cab.vy * 0.036, -0.16, 0.16);
-    cab.bouncePhase += dt * 15;
-    cab.z = cab.lz * 0.5 + 0.22 + Math.sin(cab.bouncePhase) * 0.055;
-
-    leadHistory.push({ t: rigTime, y: cab.y });
-    while (leadHistory.length > 180) leadHistory.shift();
-
-    function sampleLeadY(delay) {
-      const targetT = rigTime - delay;
-      for (let i = leadHistory.length - 1; i >= 0; i--) {
-        if (leadHistory[i].t <= targetT) return leadHistory[i].y;
-      }
-      return leadHistory.length ? leadHistory[0].y : 0;
-    }
-
-    const delays = [0, 0.24, 0.52];
-    for (let i = 1; i < rigCars.length; i++) {
-      const car = rigCars[i];
-      const front = rigCars[i - 1];
-      const py = car.y;
-      const desiredY = sampleLeadY(delays[i]);
-      car.y = lerp(car.y, desiredY, clamp(dt * 4.4, 0, 1));
-      car.vy = (car.y - py) / Math.max(dt, 0.001);
-      const aimYaw = Math.atan2(front.y - car.y, front.x - car.x);
-      car.yaw = lerp(car.yaw, clamp(aimYaw * 1.1, -0.32, 0.32), clamp(dt * 8, 0, 1));
-      car.roll = clamp(-car.vy * 0.042, -0.2, 0.2);
-      car.bouncePhase += dt * 14.5;
-      car.z = car.lz * 0.5 + 0.22 + Math.sin(car.bouncePhase) * 0.05;
-    }
-
-    for (let i = 0; i < rigCars.length; i++) {
-      const car = rigCars[i];
-      if (car.hitFlash > 0) car.hitFlash = Math.max(0, car.hitFlash - dt);
-      car.dustTimer -= dt;
-      if (car.dustTimer <= 0) {
-        car.dustTimer = rand(0.045, 0.075);
-        const side = Math.random() < 0.5 ? 1 : -1;
-        spawnDust(car.x - car.lx * 0.42, car.y + side * car.ly * 0.48, 0.22, rand(0.45, 0.7), 0.3);
-      }
-    }
-
-    cam.x = -5.5;
-    cam.y = lerp(cam.y, rigCars[1].y * 0.35, clamp(dt * 2.5, 0, 1));
-  }
-
-  function updateEscorts(dt) {
-    const fm = FORMATIONS[currentFormation];
-    const anchor = rigCars[1];
-
-    for (let i = 0; i < escorts.length; i++) {
-      const es = escorts[i];
-      if (es.hitFlash > 0) es.hitFlash = Math.max(0, es.hitFlash - dt);
-      if (es.slowTimer > 0) es.slowTimer = Math.max(0, es.slowTimer - dt);
-      if (es.ramCd > 0) es.ramCd = Math.max(0, es.ramCd - dt);
-
-      const slot = fm.slots[i];
-      let tx = anchor.x + slot.dx;
-      let ty = anchor.y + slot.dy;
-
-      // Rammer (melee) actively lunges toward nearby flank enemies within 11 units!
-      if (es.role === 'rammer') {
-        let bestEnemy = null;
-        let bestD = 11.5;
-        for (let j = 0; j < enemies.length; j++) {
-          const e = enemies[j];
-          const d = Math.hypot(e.x - tx, e.y - ty);
-          if (d < bestD) {
-            bestD = d;
-            bestEnemy = e;
-          }
-        }
-        if (bestEnemy) {
-          tx = bestEnemy.x;
-          ty = bestEnemy.y;
-        }
-      }
-
-      // If a dropped crate is nearby, nearest non-rammer escort can swoop to grab it
-      if (droppedCrates.length > 0 && (es.role === 'support' || es.role === 'rammer')) {
-        const c = droppedCrates[0];
-        if (Math.hypot(c.x - es.x, c.y - es.y) < 16 && c.x > cam.x - 36) {
-          tx = c.x;
-          ty = c.y;
-        }
-      }
-
-      const maxSpd = es.role === 'rammer' ? 24 : 20;
-      const slowFactor = es.slowTimer > 0 ? 0.6 : 1;
-      const desiredVx = clamp((tx - es.x) * 3.0, -maxSpd * slowFactor, maxSpd * slowFactor);
-      const desiredVy = clamp((ty - es.y) * 3.2, -maxSpd * 0.9 * slowFactor, maxSpd * 0.9 * slowFactor);
-
-      es.vx = lerp(es.vx, desiredVx, clamp(dt * 4.5, 0, 1));
-      es.vy = lerp(es.vy, desiredVy, clamp(dt * 4.8, 0, 1));
-
-      es.x = clamp(es.x + es.vx * dt, cam.x - 35, 24);
-      es.y = clamp(es.y + es.vy * dt, -14.5, 14.5);
-
-      es.yaw = clamp(es.vy * 0.042, -0.34, 0.34);
-      es.roll = clamp(-es.vy * 0.042, -0.22, 0.22);
-      es.bouncePhase += dt * 17;
-      es.z = es.lz * 0.5 + 0.16 + Math.sin(es.bouncePhase) * 0.045;
-
-      es.dustTimer -= dt;
-      if (es.dustTimer <= 0) {
-        es.dustTimer = rand(0.055, 0.095);
-        spawnDust(es.x - es.lx * 0.44, es.y + rand(-0.35, 0.35), 0.2, rand(0.38, 0.6), 0.26);
-      }
-    }
-  }
-
-  function queueRigAndEscorts() {
-    // Hitch couplers
-    for (let i = 0; i < rigCars.length - 1; i++) {
-      const a = rigCars[i];
-      const b = rigCars[i + 1];
-      const mx = (a.x - a.lx * 0.45 + b.x + b.lx * 0.45) * 0.5;
-      const my = (a.y + b.y) * 0.5;
-      const mz = 0.62;
-      const yaw = Math.atan2(a.y - b.y, a.x - b.x);
-      queueDraw(mx + my - mz * 0.15, () => {
-        drawRotatedBox(mx, my, mz, 1.55, 0.42, 0.32, 0, 0, yaw, '#1f2326', 1, true);
-      });
-    }
-
-    // War Rig cars
-    for (let i = 0; i < rigCars.length; i++) {
-      const car = rigCars[i];
-      const bodyColor = car.hitFlash > 0 ? '#d8f5ff' : car.color;
-      const depth = car.x + car.y - car.z * 0.15;
-      queueDraw(depth, () => {
-        drawShadow(car.x, car.y, car.z - car.lz * 0.5, car.lx, car.ly, car.yaw);
-
-        const wheelOffsets = [
-          [-car.lx * 0.34, -car.ly * 0.52],
-          [ car.lx * 0.34, -car.ly * 0.52],
-          [-car.lx * 0.34,  car.ly * 0.52],
-          [ car.lx * 0.34,  car.ly * 0.52],
-        ];
-        for (let w = 0; w < wheelOffsets.length; w++) {
-          drawVehiclePart(car, wheelOffsets[w][0], wheelOffsets[w][1], -car.lz * 0.36, 0.85, 0.36, 0.85, '#212529');
-        }
-
-        drawRotatedBox(car.x, car.y, car.z, car.lx, car.ly, car.lz, car.roll, car.pitch, car.yaw, bodyColor, 1, true);
-
-        if (car.name === 'cab') {
-          drawVehiclePart(car, car.lx * 0.52, 0, -0.35, 0.55, car.ly * 1.06, 0.85, '#343a40');
-          drawVehiclePart(car, -0.35, 0, car.lz * 0.5 + 0.38, 2.0, car.ly * 0.82, 0.78, '#3bc9db');
-          const turretZ = car.lz * 0.5 + 0.96;
-          const relYaw = car.turretYaw - car.yaw;
-          drawVehiclePart(car, -0.1, 0, turretZ, 1.0, 0.9, 0.58, '#66d9e8', relYaw);
-          drawVehiclePart(car, -0.1 + Math.cos(relYaw) * 0.9, Math.sin(relYaw) * 0.9, turretZ + 0.04, 1.15, 0.24, 0.24, '#99e9f2', relYaw);
-        } else if (car.name === 'cargo') {
-          // Flatbed side rails + visible golden cargo crates!
-          drawVehiclePart(car, 0, -car.ly * 0.48, car.lz * 0.5 + 0.2, car.lx * 0.94, 0.16, 0.42, '#0c8599');
-          drawVehiclePart(car, 0,  car.ly * 0.48, car.lz * 0.5 + 0.2, car.lx * 0.94, 0.16, 0.42, '#0c8599');
-          for (let s = 0; s < cargoSlots.length; s++) {
-            const slot = cargoSlots[s];
-            if (!slot.present) continue;
-            drawVehiclePart(car, slot.ox, slot.oy, car.lz * 0.5 + 0.42, 0.96, 0.88, 0.82, slot.color);
-          }
-        } else {
-          drawVehiclePart(car, -0.2, 0, car.lz * 0.5 + 0.18, car.lx * 0.72, car.ly * 0.8, 0.38, '#1098ad');
-          const turretZ = car.lz * 0.5 + 0.62;
-          const relYaw = car.turretYaw - car.yaw;
-          drawVehiclePart(car, -0.1, 0, turretZ, 1.0, 0.88, 0.56, '#66d9e8', relYaw);
-          drawVehiclePart(car, -0.1 + Math.cos(relYaw) * 0.9, Math.sin(relYaw) * 0.9, turretZ + 0.04, 1.15, 0.24, 0.24, '#99e9f2', relYaw);
-        }
-      });
-    }
-
-    // 4 Escort Vehicles
-    for (let i = 0; i < escorts.length; i++) {
-      const es = escorts[i];
-      const depth = es.x + es.y - es.z * 0.15;
-      queueDraw(depth, () => {
-        drawShadow(es.x, es.y, es.z - es.lz * 0.5, es.lx, es.ly, es.yaw);
-        const c = es.hitFlash > 0 ? '#ffffff' : es.color;
-
-        // Wheels
-        const wx = es.lx * 0.32, wy = es.ly * 0.52, wz = -es.lz * 0.34;
-        drawVehiclePart(es, -wx, -wy, wz, 0.65, 0.28, 0.65, '#1d2024');
-        drawVehiclePart(es,  wx, -wy, wz, 0.65, 0.28, 0.65, '#1d2024');
-        drawVehiclePart(es, -wx,  wy, wz, 0.65, 0.28, 0.65, '#1d2024');
-        drawVehiclePart(es,  wx,  wy, wz, 0.65, 0.28, 0.65, '#1d2024');
-
-        // Body
-        drawRotatedBox(es.x, es.y, es.z, es.lx, es.ly, es.lz, es.roll, es.pitch, es.yaw, c, 1, true);
-
-        const relYaw = es.turretYaw - es.yaw;
-        if (es.role === 'rammer') {
-          // Heavy armored front ramming wedge
-          drawVehiclePart(es, es.lx * 0.56, 0, -0.1, 0.62, es.ly * 1.18, 0.92, '#ced4da');
-          drawVehiclePart(es, -0.15, 0, es.lz * 0.5 + 0.25, 1.35, es.ly * 0.78, 0.52, es.trimColor);
-        } else if (es.role === 'sniper') {
-          // Long railgun turret
-          drawVehiclePart(es, -0.1, 0, es.lz * 0.5 + 0.34, 0.95, 0.75, 0.5, es.trimColor, relYaw);
-          drawVehiclePart(es, -0.1 + Math.cos(relYaw) * 1.15, Math.sin(relYaw) * 1.15, es.lz * 0.5 + 0.38, 1.85, 0.2, 0.2, '#e6fcf5', relYaw);
-        } else if (es.role === 'support') {
-          // Repair + Slow emitter dish
-          drawVehiclePart(es, -0.1, 0, es.lz * 0.5 + 0.34, 1.05, 0.95, 0.55, es.trimColor, relYaw);
-          drawVehiclePart(es, -0.1 + Math.cos(relYaw) * 0.7, Math.sin(relYaw) * 0.7, es.lz * 0.5 + 0.42, 0.75, 0.36, 0.36, '#9775fa', relYaw);
-        } else if (es.role === 'bombardier') {
-          // Heavy mortar cannon turret
-          drawVehiclePart(es, -0.1, 0, es.lz * 0.5 + 0.36, 1.15, 0.98, 0.62, es.trimColor, relYaw);
-          drawVehiclePart(es, -0.1 + Math.cos(relYaw) * 0.9, Math.sin(relYaw) * 0.9, es.lz * 0.5 + 0.52, 1.35, 0.36, 0.36, '#495057', relYaw);
-        }
-      });
-    }
-  }
-
-  // --- Enemies & Physical Wreck Hulks ---
-  const ENEMY_TYPES = {
-    raider:   { lx: 2.35, ly: 1.45, lz: 1.0,  color: '#ff3b3b', hp: 42,  speed: 21, mass: 2.6, boss: false },
-    marauder: { lx: 2.85, ly: 1.72, lz: 1.25, color: '#fd7e14', hp: 64,  speed: 17, mass: 4.0, boss: false },
-    boss:     { lx: 4.1,  ly: 2.45, lz: 2.05, color: '#c92a2a', hp: 155, speed: 13.5, mass: 9.5, boss: true },
-  };
-
-  const enemies = [];
-  const wrecks = []; // Both flipping wrecks AND exploded sliding hulks that block & slow rear enemies!
-
-  function countBosses() {
-    let n = 0;
-    for (let i = 0; i < enemies.length; i++) if (enemies[i].boss) n++;
-    return n;
-  }
-
-  // ALWAYS spawn off-screen beyond the bottom-left edge so cars NEVER pop in out of thin air
-  function spawnEnemy(staggerIndex = -1) {
-    let typeKey;
-    const bosses = countBosses();
-    if (bosses < 1 || (bosses < 2 && Math.random() < 0.14)) {
-      typeKey = 'boss';
-    } else {
-      typeKey = Math.random() < 0.58 ? 'raider' : 'marauder';
-    }
-    const spec = ENEMY_TYPES[typeKey];
-
-    const side = Math.random() < 0.5 ? 1 : -1;
-    // Guaranteed off-screen to the bottom-left
-    const spawnBase = cam.x - offscreenX - 10;
-    const x = staggerIndex >= 0
-      ? spawnBase - staggerIndex * 5.5 - rand(0, 6)
-      : spawnBase - rand(4, 26);
-    const y = spec.boss ? rand(-5.0, 5.0) : side * rand(1.8, 10.5);
-
-    enemies.push({
-      type: typeKey,
-      boss: spec.boss,
-      x, y, z: spec.lz * 0.5 + 0.16,
-      vx: spec.speed * 0.9, // Accelerating in from off-screen
-      vy: 0,
-      yaw: 0, roll: 0, pitch: 0,
-      lx: spec.lx, ly: spec.ly, lz: spec.lz,
-      mass: spec.mass,
-      color: spec.color,
-      hp: spec.hp,
-      maxHp: spec.hp,
-      speed: spec.speed,
-      state: spec.boss ? 'stalk' : (Math.random() < 0.48 ? 'surge' : 'stalk'),
-      stateTimer: rand(2.5, 5.5),
-      flankSide: side,
-      targetCar: typeKey === 'raider' && Math.random() < 0.55 ? 1 : randInt(0, 2),
-      carryingCargo: null,
-      fireCd: rand(1.0, 2.6),
-      hitFlash: 0,
-      slowTimer: 0,
-      smokeTimer: 0,
-      dustTimer: 0,
-      bouncePhase: rand(0, 6.28),
-    });
-  }
-
-  function damageEnemy(e, dmg, hitX, hitY, hitZ) {
-    e.hp -= dmg;
-    e.hitFlash = 0.085;
-    if (hitX !== undefined) {
-      spawnSparks(hitX, hitY, hitZ, 3);
-    }
-    if (e.hp <= 0) {
-      killEnemy(e);
-    }
-  }
-
-  function killEnemy(e) {
-    const idx = enemies.indexOf(e);
-    if (idx === -1) return;
-    enemies.splice(idx, 1);
-
-    // If enemy was carrying stolen cargo, drop it onto the road so escorts can recover it!
-    if (e.carryingCargo) {
-      droppedCrates.push({
-        x: e.x, y: e.y, z: e.z + 1.1,
-        vx: -rand(2, 6),
-        vy: rand(-4, 4),
-        vz: rand(7, 11),
-        roll: 0, pitch: 0, yaw: 0,
-        vroll: rand(-7, 7), vpitch: rand(-7, 7),
-        color: e.carryingCargo,
-        bounces: 0,
-        life: 0,
-      });
-      e.carryingCargo = null;
-      setCargoAlert('擊毀搶匪，貨物掉落！');
-    }
-
-    const flipDir = e.y >= 0 ? 1 : -1;
-    if (Math.random() < 0.5) {
-      // Instant explosion -> leaves a charred, burning physical hulk sliding backward to cause rear pileups!
-      spawnExplosion(e.x, e.y, e.z, e.boss ? 1.45 : 1.0);
-      wrecks.push({
-        x: e.x, y: e.y, z: e.lz * 0.45,
-        vx: -roadSpeed * 0.28,
-        vy: flipDir * rand(1.2, 3.5),
-        vz: rand(4.5, 7.5),
-        lx: e.lx, ly: e.ly, lz: e.lz * 0.88,
-        mass: e.mass * 1.15,
-        roll: flipDir * rand(0.2, 0.7),
-        pitch: rand(-0.2, 0.2),
-        yaw: e.yaw + rand(-0.5, 0.5),
-        vroll: flipDir * rand(2.5, 5.5),
-        vpitch: rand(-2.5, 2.5),
-        vyaw: rand(-3.5, 3.5),
-        color: '#2d2622',
-        boss: e.boss,
-        bounces: 1,
-        exploded: true,
-        life: 0,
-        trailTimer: 0,
-      });
-    } else {
-      // Blowout flip: launched upward, barrel-rolls, explodes on 2nd bounce, then stays as physical obstacle hulk
-      spawnSparks(e.x, e.y, e.z, 10);
-      wrecks.push({
-        x: e.x, y: e.y, z: e.z + 0.3,
-        vx: rand(-7, 2),
-        vy: flipDir * rand(4.0, 8.5),
-        vz: rand(11.0, 15.5),
-        lx: e.lx, ly: e.ly, lz: e.lz,
-        mass: e.mass * 1.1,
-        roll: e.roll, pitch: e.pitch, yaw: e.yaw,
-        vroll: flipDir * rand(9.0, 14.5),
-        vpitch: rand(-8.0, 8.0),
-        vyaw: rand(-4.0, 4.0),
-        color: e.color,
-        boss: e.boss,
-        bounces: 0,
-        exploded: false,
-        life: 0,
-        trailTimer: 0,
-      });
-    }
-  }
-
-  // --- Rigid-Body Collision Physics (All Vehicles & Exploded Hulks!) ---
-  function resolveBoxCollision(a, b, restitution = 0.48) {
-    const dx = a.x - b.x;
-    const dy = a.y - b.y;
-    const ox = (a.lx + b.lx) * 0.48 - Math.abs(dx);
-    const oy = (a.ly + b.ly) * 0.48 - Math.abs(dy);
-    if (ox <= 0 || oy <= 0) return null;
-
-    let nx = 0, ny = 0, pen = 0;
-    if (ox < oy) {
-      nx = dx >= 0 ? 1 : -1;
-      pen = ox;
-    } else {
-      ny = dy >= 0 ? 1 : -1;
-      pen = oy;
-    }
-
-    const invA = a.immovable ? 0 : 1 / (a.mass || 3);
-    const invB = b.immovable ? 0 : 1 / (b.mass || 3);
-    const invSum = invA + invB;
-    if (invSum <= 0) return null;
-
-    // Positional separation
-    a.x += nx * pen * (invA / invSum);
-    a.y += ny * pen * (invA / invSum);
-    b.x -= nx * pen * (invB / invSum);
-    b.y -= ny * pen * (invB / invSum);
-
-    // Velocity impulse along normal
-    const rvx = (a.vx || 0) - (b.vx || 0);
-    const rvy = (a.vy || 0) - (b.vy || 0);
-    const velAlongNormal = rvx * nx + rvy * ny;
-    let impactSpeed = 0;
-    if (velAlongNormal < 0) {
-      impactSpeed = -velAlongNormal;
-      const j = -(1 + restitution) * velAlongNormal / invSum;
-      if (!a.immovable) {
-        a.vx = (a.vx || 0) + j * invA * nx;
-        a.vy = (a.vy || 0) + j * invA * ny;
-      }
-      if (!b.immovable) {
-        b.vx = (b.vx || 0) - j * invB * nx;
-        b.vy = (b.vy || 0) - j * invB * ny;
-      }
-    }
-
-    return {
-      nx, ny, impactSpeed,
-      cx: (a.x + b.x) * 0.5,
-      cy: (a.y + b.y) * 0.5,
-    };
-  }
-
-  function runVehiclePhysics() {
-    const fm = FORMATIONS[currentFormation];
-
-    // 1. Enemy vs Enemy collisions (real bounce & shove)
-    for (let i = 0; i < enemies.length; i++) {
-      for (let j = i + 1; j < enemies.length; j++) {
-        const a = enemies[i];
-        const b = enemies[j];
-        const hit = resolveBoxCollision(a, b, 0.55);
-        if (hit && hit.impactSpeed > 4.5) {
-          spawnSparks(hit.cx, hit.cy, 0.8, 4);
-          a.slowTimer = Math.max(a.slowTimer, 0.35);
-          b.slowTimer = Math.max(b.slowTimer, 0.35);
-        }
-      }
-    }
-
-    // 2. Enemy vs Wreck/Exploded Hulk collisions -> REAR PILEUP & SLOWDOWN!
-    for (let i = enemies.length - 1; i >= 0; i--) {
-      const e = enemies[i];
-      for (let w = 0; w < wrecks.length; w++) {
-        const wr = wrecks[w];
-        if (wr.z > 2.2) continue; // Airborne flipping car passes overhead
-        const hit = resolveBoxCollision(e, wr, 0.42);
-        if (hit) {
-          // Rear car slams into exploded/wrecked car -> heavily slowed, knocked sideways, takes damage!
-          e.vx = Math.min(e.vx, wr.vx - 4);
-          e.slowTimer = Math.max(e.slowTimer, 1.8);
-          wr.vyaw += rand(-4, 4);
-          spawnSparks(hit.cx, hit.cy, 0.85, 7);
-          spawnDust(hit.cx, hit.cy, 0.25, 0.65, 0.4);
-          if (hit.impactSpeed > 4) {
-            damageEnemy(e, clamp(hit.impactSpeed * 0.9, 6, 18));
-            if (e.hp <= 0) break;
-          }
-        }
-      }
-    }
-
-    // 3. Enemy vs Escort collisions (Rammer deals massive melee knockback & damage!)
-    for (let i = enemies.length - 1; i >= 0; i--) {
-      const e = enemies[i];
-      for (let k = 0; k < escorts.length; k++) {
-        const es = escorts[k];
-        const hit = resolveBoxCollision(e, es, 0.62);
-        if (hit) {
-          spawnSparks(hit.cx, hit.cy, 0.9, 8);
-          if (es.role === 'rammer') {
-            const ramDmg = 22 * fm.ramMult;
-            e.vy += (e.y >= es.y ? 1 : -1) * 11 * fm.ramMult;
-            e.vx -= 9 * fm.ramMult;
-            e.slowTimer = Math.max(e.slowTimer, 1.0);
-            damageEnemy(e, ramDmg);
-            es.hp = Math.max(30, es.hp - 4);
-            es.hitFlash = 0.06;
-          } else {
-            damageEnemy(e, 7);
-            es.hp = Math.max(25, es.hp - 8);
-            es.hitFlash = 0.07;
-          }
-          if (e.hp <= 0) break;
-        }
-      }
-    }
-
-    // 4. Escort vs Escort separation
-    for (let i = 0; i < escorts.length; i++) {
-      for (let j = i + 1; j < escorts.length; j++) {
-        resolveBoxCollision(escorts[i], escorts[j], 0.3);
-      }
-    }
-
-    // 5. Enemy vs War Rig Cars (ramming + cargo stealing!)
-    for (let i = enemies.length - 1; i >= 0; i--) {
-      const e = enemies[i];
-      for (let c = 0; c < rigCars.length; c++) {
-        const car = rigCars[c];
-        car.immovable = true;
-        const hit = resolveBoxCollision(e, car, 0.6);
-        car.immovable = false;
-        if (hit) {
-          spawnSparks(hit.cx, hit.cy, 1.0, 9);
-          // Raiders touching the Cargo Trailer try to steal a crate!
-          if (car.name === 'cargo' && !e.carryingCargo && !e.boss && Math.random() < 0.45) {
-            stealOneCargoCrate(e);
-          } else {
-            damageRigCar(car, e.boss ? 22 : 11, e.y - car.y);
-          }
-          e.vx -= 8;
-          e.vy += (e.y >= car.y ? 1 : -1) * 9;
-          e.slowTimer = Math.max(e.slowTimer, 0.8);
-          damageEnemy(e, 11);
-          break;
-        }
-      }
-    }
-  }
-
-  function updateEnemies(dt) {
-    while (enemies.length < MAX_ENEMIES) {
-      spawnEnemy();
-    }
-
-    const minX = cam.x - offscreenX - 35;
-
-    for (let i = enemies.length - 1; i >= 0; i--) {
-      const e = enemies[i];
-      if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
-      if (e.slowTimer > 0) e.slowTimer = Math.max(0, e.slowTimer - dt);
-
-      // Thief escaping with stolen cargo off-screen!
-      if (e.carryingCargo && e.x < cam.x - offscreenX - 5) {
-        enemies.splice(i, 1);
-        setCargoAlert('搶匪帶著貨物逃走了！');
-        continue;
-      }
-
-      if (e.x < minX) {
-        enemies.splice(i, 1);
-        continue;
-      }
-
-      // State transitions
-      e.stateTimer -= dt;
-      if (e.stateTimer <= 0 && e.state !== 'flee') {
-        if (e.boss) {
-          e.state = Math.random() < 0.7 ? 'stalk' : 'surge';
-          e.stateTimer = rand(3.0, 6.0);
-          e.flankSide = Math.random() < 0.5 ? 1 : -1;
-        } else {
-          e.state = e.state === 'stalk' ? 'surge' : 'stalk';
-          e.stateTimer = e.state === 'surge' ? rand(2.8, 5.2) : rand(2.0, 4.2);
-          e.flankSide = Math.random() < 0.5 ? 1 : -1;
-          e.targetCar = e.type === 'raider' && Math.random() < 0.6 ? 1 : randInt(0, 2);
-        }
-      }
-
-      // Desired target: most enemies hold gunfight / harpoon range; only some raiders rush in to steal cargo
-      const fm = FORMATIONS[currentFormation];
-      const targetCar = rigCars[e.targetCar];
-      let tx, ty;
-      if (e.state === 'flee') {
-        tx = cam.x - offscreenX - 25;
-        ty = e.flankSide * 12.5;
-      } else if (e.boss) {
-        tx = rigCars[2].x - 16.5;
-        ty = rigCars[2].y + e.flankSide * 4.5;
-      } else if (e.type === 'marauder') {
-        // Marauder harpooners flank at medium tether range (8-12 units away)
-        tx = rigCars[1].x - 6.0 - (i % 3) * 3.5;
-        ty = rigCars[1].y + e.flankSide * (7.2 + (i % 2) * 2.2);
-      } else if (e.state === 'stalk') {
-        tx = rigCars[2].x - 12.5 - (i % 5) * 3.4;
-        ty = rigCars[2].y + e.flankSide * (4.2 + (i % 4) * 2.0);
-      } else {
-        // Raider surge: swoops beside Cargo Trailer to steal a crate or strafe
-        tx = targetCar.x + rand(-1.0, 0.8);
-        ty = targetCar.y + e.flankSide * (targetCar.ly * 0.5 + e.ly * 0.5 + (e.targetCar === 1 ? 0.35 : 3.2));
-      }
-
-      const convoyPush = (fm.speedMult - 1.0) * 14;
-      const slowMult = e.slowTimer > 0 ? 0.45 : 1.0;
-      const effSpeed = e.speed * slowMult;
-
-      const dx = tx - e.x;
-      const dy = ty - e.y;
-      const desiredVx = clamp(dx * 2.0 - convoyPush, -effSpeed * 1.15, effSpeed);
-      const desiredVy = clamp(dy * 2.3, -effSpeed * 0.85, effSpeed * 0.85);
-
-      e.vx = lerp(e.vx, desiredVx, clamp(dt * (e.slowTimer > 0 ? 2.0 : 3.4), 0, 1));
-      e.vy = lerp(e.vy, desiredVy, clamp(dt * 3.8, 0, 1));
-
-      e.x += e.vx * dt;
-      e.y = clamp(e.y + e.vy * dt, -14.8, 14.8);
-
-      e.yaw = clamp(e.vy * 0.044, -0.38, 0.38);
-      e.roll = clamp(-e.vy * 0.044, -0.24, 0.24);
-      e.bouncePhase += dt * 18;
-      e.z = e.lz * 0.5 + 0.16 + Math.sin(e.bouncePhase) * 0.05;
-
-      // Diverse Enemy Weapons!
-      e.fireCd -= dt;
-      if (e.fireCd <= 0 && e.x > cam.x - 46 && e.x < 24) {
-        const friendlyTargets = [...rigCars, ...escorts];
-        const dst = friendlyTargets[randInt(0, friendlyTargets.length - 1)];
-        const distToDst = Math.hypot(dst.x - e.x, dst.y - e.y);
-
-        if (e.boss) {
-          // Boss fires heavy parabolic mortar shell with red warning ring!
-          e.fireCd = rand(1.4, 2.2);
-          const ft = clamp(distToDst / 32, 0.5, 0.95);
-          spawnShell(e.x + 1.0, e.y, e.z + e.lz * 0.6, dst.x, dst.y, ft, 4.4, false);
-          muzzleFlashes.push({ x: e.x + 1.5, y: e.y, z: e.z + e.lz * 0.6, size: 1.05, color: '#ff922b', life: 0, maxLife: 0.08 });
-        } else if (e.type === 'marauder' && distToDst < 22 && Math.random() < 0.45) {
-          // Marauder fires physical iron harpoon chain that latches onto War Rig / Escort!
-          e.fireCd = rand(2.4, 3.6);
-          const alreadyHooked = harpoons.some(h => h.src === e);
-          if (!alreadyHooked && harpoons.length < 8) {
-            harpoons.push({ src: e, dst, friendly: false, life: 0, maxLife: 2.6 });
-            spawnSparks(dst.x, dst.y, dst.z + 0.7, 6, '#ffd43b');
-          }
-        } else {
-          // Raider / Marauder bright red tracer gunfire
-          e.fireCd = e.type === 'raider' ? rand(0.75, 1.5) : rand(1.0, 1.9);
-          const fdx = dst.x - e.x + rand(-1.2, 1.2);
-          const fdy = dst.y - e.y + rand(-1.0, 1.0);
-          const fdz = dst.z - (e.z + 0.4);
-          const fl = Math.hypot(fdx, fdy, fdz) || 1;
-          const spd = 54;
-          const mx = e.x + e.lx * 0.35;
-          const my = e.y;
-          const mz = e.z + e.lz * 0.48;
-          spawnBullet(mx, my, mz, (fdx / fl) * spd, (fdy / fl) * spd, (fdz / fl) * spd, false, 6, '#ff5252', false);
-          muzzleFlashes.push({ x: mx, y: my, z: mz, size: 0.6, color: '#ff922b', life: 0, maxLife: 0.06 });
-        }
-      }
-
-      // Wheel dust
-      e.dustTimer -= dt;
-      if (e.dustTimer <= 0) {
-        e.dustTimer = rand(0.065, 0.12);
-        spawnDust(e.x - e.lx * 0.45, e.y + rand(-0.35, 0.35), 0.18, rand(0.36, 0.58), 0.25);
-      }
-
-      // Light damage smoke & fire (never obscures the car)
-      const hpRatio = e.hp / e.maxHp;
-      if (hpRatio < 0.65) {
-        e.smokeTimer -= dt;
-        if (e.smokeTimer <= 0) {
-          e.smokeTimer = hpRatio < 0.36 ? 0.08 : 0.15;
-          spawnSmoke(e.x - e.lx * 0.2, e.y, e.z + e.lz * 0.45, true, rand(0.3, 0.48));
-          if (hpRatio < 0.36) {
-            spawnFire(
-              e.x + rand(-0.25, 0.25),
-              e.y + rand(-0.25, 0.25),
-              e.z + e.lz * 0.45,
-              -roadSpeed * 0.35,
-              rand(-0.8, 0.8),
-              rand(2.0, 4.2),
-              rand(0.34, 0.56),
-              0.24
-            );
-          }
-        }
-      }
-    }
-  }
-
-  function updateWrecks(dt) {
-    const minX = cam.x - offscreenX - 18;
-    for (let i = wrecks.length - 1; i >= 0; i--) {
-      const w = wrecks[i];
-      w.life += dt;
-      if (w.x < minX || w.life > 5.5) {
-        wrecks.splice(i, 1);
-        continue;
-      }
-
-      w.vz -= GRAVITY * dt;
-      w.x += w.vx * dt;
-      w.y += w.vy * dt;
-      w.z += w.vz * dt;
-      w.roll += w.vroll * dt;
-      w.pitch += w.vpitch * dt;
-      w.yaw += w.vyaw * dt;
-
-      // Light trailing fire/smoke
-      w.trailTimer -= dt;
-      if (w.trailTimer <= 0) {
-        w.trailTimer = 0.075;
-        spawnSmoke(w.x, w.y, Math.max(0.3, w.z), true, rand(0.35, 0.55));
-        if (!w.exploded || w.life < 1.8) {
-          spawnFire(w.x, w.y, Math.max(0.3, w.z), -roadSpeed * 0.35, rand(-1, 1), rand(1.8, 4), 0.45, 0.22);
-        }
-      }
-
-      const groundZ = Math.min(w.ly, w.lz) * 0.45;
-      if (w.z <= groundZ) {
-        w.z = groundZ;
-        if (Math.abs(w.vz) > 2.5) {
-          w.bounces++;
-          for (let k = 0; k < 4; k++) {
-            spawnDust(w.x + rand(-0.6, 0.6), w.y + rand(-0.6, 0.6), 0.22, rand(0.55, 0.9), 0.4);
-          }
-          spawnSparks(w.x, w.y, 0.4, 6);
-
-          if (w.bounces === 2 && !w.exploded) {
-            w.exploded = true;
-            w.color = '#2b2421';
-            spawnExplosion(w.x, w.y, 0.8, w.boss ? 1.45 : 1.0);
-            w.vz = Math.abs(w.vz) * 0.36;
-            w.vx = -roadSpeed * 0.38; // Slides backward so rear enemies crash into it!
-            w.vroll *= 0.45;
-            w.vpitch *= 0.45;
-          } else {
-            w.vz = -w.vz * 0.5;
-            w.vx = w.vx - roadSpeed * 0.22;
-            w.vy *= 0.76;
-            w.vroll *= 0.8;
-            w.vpitch *= 0.8;
-          }
-        } else {
-          w.vz = 0;
-          // Decelerate to ~half road speed relative to convoy so pursuers behind slam into it
-          w.vx = lerp(w.vx, -roadSpeed * 0.58, dt * 1.8);
-          w.vy *= 0.9;
-          w.vroll *= 0.85;
-          w.vpitch *= 0.85;
-          w.vyaw *= 0.9;
-        }
-      }
-    }
-  }
-
-  function queueEnemiesAndWrecks() {
-    for (let i = 0; i < enemies.length; i++) {
-      const e = enemies[i];
-      if (e.x < cam.x - offscreenX - 12) continue;
-      const depth = e.x + e.y - e.z * 0.15;
-      queueDraw(depth, () => {
-        drawShadow(e.x, e.y, e.z - e.lz * 0.5, e.lx, e.ly, e.yaw);
-        let c = e.color;
-        if (e.hitFlash > 0) c = '#ffffff';
-        else if (e.slowTimer > 0) c = '#9775fa'; // Visible purple-frost slow indicator
-
-        const wx = e.lx * 0.32, wy = e.ly * 0.52, wz = -e.lz * 0.34;
-        const ws = e.boss ? 0.92 : 0.62;
-        drawVehiclePart(e, -wx, -wy, wz, ws, 0.28, ws, '#1d2024');
-        drawVehiclePart(e,  wx, -wy, wz, ws, 0.28, ws, '#1d2024');
-        drawVehiclePart(e, -wx,  wy, wz, ws, 0.28, ws, '#1d2024');
-        drawVehiclePart(e,  wx,  wy, wz, ws, 0.28, ws, '#1d2024');
-
-        drawRotatedBox(e.x, e.y, e.z, e.lx, e.ly, e.lz, e.roll, e.pitch, e.yaw, c, 1, true);
-
-        const topColor = e.hitFlash > 0 ? '#ffffff' : (e.boss ? '#a61e1e' : '#3a2c27');
-        drawVehiclePart(e, -e.lx * 0.08, 0, e.lz * 0.5 + e.lz * 0.22, e.lx * 0.46, e.ly * 0.74, e.lz * 0.46, topColor);
-        if (e.boss) {
-          drawVehiclePart(e, e.lx * 0.52, 0, -0.32, 0.48, e.ly * 1.12, 0.85, '#343a40');
-        }
-        // Visible stolen cargo crate strapped to roof!
-        if (e.carryingCargo) {
-          drawVehiclePart(e, 0, 0, e.lz * 0.5 + 0.75, 0.9, 0.86, 0.8, e.carryingCargo);
-        }
-      });
-    }
-
-    for (let i = 0; i < wrecks.length; i++) {
-      const w = wrecks[i];
-      if (w.x < cam.x - offscreenX - 12) continue;
-      const depth = w.x + w.y - w.z * 0.15;
-      queueDraw(depth, () => {
-        drawShadow(w.x, w.y, w.z, w.lx, w.ly, w.yaw);
-        drawRotatedBox(w.x, w.y, w.z, w.lx, w.ly, w.lz, w.roll, w.pitch, w.yaw, w.color, 1, true);
-      });
-    }
-  }
-
-  // --- Projectiles & Auto Weapons ---
-  const bullets = [];
-  const shells = [];
-
-  function spawnBullet(x, y, z, vx, vy, vz, friendly, damage, color, appliesSlow = false) {
-    bullets.push({
-      x, y, z,
-      px: x, py: y, pz: z,
-      vx, vy, vz,
-      friendly,
-      damage,
-      color,
-      appliesSlow,
-      life: 0,
-      maxLife: friendly ? 1.25 : 1.0,
-    });
-  }
-
-  function spawnShell(x, y, z, tx, ty, flightTime, blastRadius, friendly = true) {
-    const vx = (tx - x) / flightTime;
-    const vy = (ty - y) / flightTime;
-    const vz = (0.5 * GRAVITY * flightTime * flightTime - z) / flightTime;
-    shells.push({
-      x, y, z,
-      tx, ty,
-      vx, vy, vz,
-      blastRadius,
-      friendly,
-      smokeTimer: 0,
-      life: 0,
-      maxLife: flightTime + 0.5,
-    });
-  }
-
-  function findTarget(x, y, maxDist, opts = {}) {
-    let best = null;
-    let bestScore = Infinity;
-    for (let i = 0; i < enemies.length; i++) {
-      const e = enemies[i];
-      if (e.x < cam.x - offscreenX + 2) continue;
-      const d = Math.hypot(e.x - x, e.y - y);
-      if (d > maxDist) continue;
-      let score = d;
-      if (opts.preferRear && e.x > x + 2) score += 18;
-      if (opts.preferThief && e.carryingCargo) score -= 28;
-      if (opts.preferFast && e.slowTimer <= 0) score -= 12;
-      if (score < bestScore) {
-        bestScore = score;
-        best = e;
-      }
-    }
-    return best;
-  }
-
-  let rigFlameCd = 0;
-  let spikeDeployCd = 1.6;
-
-  function updateWeapons(dt) {
-    const fm = FORMATIONS[currentFormation];
-
-    // 1. War Rig Cab: Twin Machine Guns + Muzzle Flashes
-    const cab = rigCars[0];
-    const cabT = findTarget(cab.x, cab.y, 46, { preferThief: true });
-    if (cabT) {
-      const spd = 72;
-      const leadT = Math.hypot(cabT.x - cab.x, cabT.y - cab.y) / spd;
-      const lx = cabT.x + cabT.vx * leadT;
-      const ly = cabT.y + cabT.vy * leadT;
-      cab.turretYaw = Math.atan2(ly - cab.y, lx - cab.x);
-      cab.fireCd -= dt * fm.fireRateMult;
-      if (cab.fireCd <= 0) {
-        cab.fireCd = 0.13;
-        cab.altBarrel *= -1;
-        const px = -Math.sin(cab.turretYaw) * 0.28 * cab.altBarrel;
-        const py =  Math.cos(cab.turretYaw) * 0.28 * cab.altBarrel;
-        const mx = cab.x + Math.cos(cab.turretYaw) * 1.2 + px;
-        const my = cab.y + Math.sin(cab.turretYaw) * 1.2 + py;
-        const mz = cab.z + cab.lz * 0.5 + 0.96;
-        const dx = lx - mx + rand(-0.35, 0.35), dy = ly - my + rand(-0.35, 0.35), dz = cabT.z - mz;
-        const dl = Math.hypot(dx, dy, dz) || 1;
-        spawnBullet(mx, my, mz, (dx / dl) * spd, (dy / dl) * spd, (dz / dl) * spd, true, 8, '#66d9e8', false);
-        muzzleFlashes.push({ x: mx, y: my, z: mz, size: 0.65, color: '#fff3b0', life: 0, maxLife: 0.055 });
-      }
-    }
-
-    // 2. War Rig Cargo Trailer: Side-mounted Flamethrower Cones against flankers!
-    const cargo = rigCars[1];
-    rigFlameCd -= dt;
-    if (rigFlameCd <= 0) {
-      for (let i = 0; i < enemies.length; i++) {
-        const e = enemies[i];
-        const dx = e.x - cargo.x, dy = e.y - cargo.y;
-        if (Math.abs(dx) < 7.5 && Math.abs(dy) < 9.5 && Math.abs(dy) > 1.2) {
-          rigFlameCd = 0.045;
-          const side = dy >= 0 ? 1 : -1;
-          for (let k = 0; k < 3; k++) {
-            spawnFire(
-              cargo.x + rand(-2.2, 2.2),
-              cargo.y + side * (cargo.ly * 0.5 + 0.2),
-              cargo.z + 0.35,
-              dx * 1.3 - roadSpeed * 0.14 + rand(-2.5, 2.5),
-              side * rand(14, 22),
-              rand(0.4, 2.2),
-              rand(0.5, 0.85),
-              0.3
-            );
-          }
-          damageEnemy(e, 2.8);
-          break;
-        }
-      }
-    }
-
-    // 3. War Rig Tail: Rear Defense Autocannon
-    const tail = rigCars[2];
-    const tailT = findTarget(tail.x, tail.y, 48, { preferRear: true, preferThief: true });
-    if (tailT) {
-      const spd = 68;
-      const leadT = Math.hypot(tailT.x - tail.x, tailT.y - tail.y) / spd;
-      const lx = tailT.x + tailT.vx * leadT;
-      const ly = tailT.y + tailT.vy * leadT;
-      tail.turretYaw = Math.atan2(ly - tail.y, lx - tail.x);
-      tail.fireCd -= dt * fm.fireRateMult;
-      if (tail.fireCd <= 0) {
-        tail.fireCd = 0.19;
-        const mx = tail.x + Math.cos(tail.turretYaw) * 1.1;
-        const my = tail.y + Math.sin(tail.turretYaw) * 1.1;
-        const mz = tail.z + tail.lz * 0.5 + 0.65;
-        const dx = lx - mx + rand(-0.4, 0.4), dy = ly - my + rand(-0.4, 0.4), dz = tailT.z - mz;
-        const dl = Math.hypot(dx, dy, dz) || 1;
-        spawnBullet(mx, my, mz, (dx / dl) * spd, (dy / dl) * spd, (dz / dl) * spd, true, 11, '#3bc9db', false);
-        muzzleFlashes.push({ x: mx, y: my, z: mz, size: 0.72, color: '#fff3b0', life: 0, maxLife: 0.055 });
-      }
-    }
-
-    // 4. Escort 1 (Rammer): Close-Mid 5-Pellet Incendiary Shotgun Blaster!
-    const rammer = escorts[0];
-    const ramT = findTarget(rammer.x, rammer.y, 20, {});
-    if (ramT) {
-      rammer.turretYaw = Math.atan2(ramT.y - rammer.y, ramT.x - rammer.x);
-      rammer.fireCd -= dt * fm.fireRateMult;
-      if (rammer.fireCd <= 0) {
-        rammer.fireCd = 0.95;
-        const mx = rammer.x + Math.cos(rammer.turretYaw) * 1.2;
-        const my = rammer.y + Math.sin(rammer.turretYaw) * 1.2;
-        const mz = rammer.z + 0.45;
-        muzzleFlashes.push({ x: mx, y: my, z: mz, size: 0.95, color: '#ffbe0b', life: 0, maxLife: 0.08 });
-        for (let p = -2; p <= 2; p++) {
-          const ang = rammer.turretYaw + p * 0.11 + rand(-0.02, 0.02);
-          const spd = 58;
-          spawnBullet(mx, my, mz, Math.cos(ang) * spd, Math.sin(ang) * spd, rand(-1, 1.5), true, 7, '#ffa94d', false);
-        }
-      }
-    }
-
-    // 5. Escort 2 (Sniper): Piercing Emerald Railgun Beam (hits up to 2 enemies in line!)
-    const sniper = escorts[1];
-    const sniperT = findTarget(sniper.x, sniper.y, 70, { preferThief: true });
-    if (sniperT) {
-      sniper.turretYaw = Math.atan2(sniperT.y - sniper.y, sniperT.x - sniper.x);
-      sniper.fireCd -= dt * fm.fireRateMult;
-      if (sniper.fireCd <= 0) {
-        sniper.fireCd = 0.85;
-        const mx = sniper.x + Math.cos(sniper.turretYaw) * 1.5;
-        const my = sniper.y + Math.sin(sniper.turretYaw) * 1.5;
-        const mz = sniper.z + sniper.lz * 0.5 + 0.38;
-        const dx = sniperT.x - mx, dy = sniperT.y - my;
-        const len = Math.hypot(dx, dy) || 1;
-        const ux = dx / len, uy = dy / len;
-        const beamLen = Math.min(len + 12, 72);
-        railBeams.push({
-          x0: mx, y0: my, z0: mz,
-          x1: mx + ux * beamLen, y1: my + uy * beamLen, z1: sniperT.z,
-          life: 0, maxLife: 0.18,
-        });
-        muzzleFlashes.push({ x: mx, y: my, z: mz, size: 0.9, color: '#63e6be', life: 0, maxLife: 0.08 });
-
-        // Pierce up to 2 enemies along the beam line
-        let pierced = 0;
-        for (let j = enemies.length - 1; j >= 0 && pierced < 2; j--) {
-          const e = enemies[j];
-          const ex = e.x - mx, ey = e.y - my;
-          const proj = ex * ux + ey * uy;
-          if (proj > 0 && proj < beamLen) {
-            const perp = Math.abs(ex * (-uy) + ey * ux);
-            if (perp < e.ly * 0.85 + 0.6) {
-              damageEnemy(e, 34, e.x, e.y, e.z + 0.5);
-              spawnSparks(e.x, e.y, e.z + 0.5, 6, '#63e6be');
-              pierced++;
-            }
-          }
-        }
-      }
-    }
-
-    // 6. Escort 3 (Support): Cryo-Harpoon Tether + Road Spikes (地刺) + Green Repair Beam!
-    const support = escorts[2];
-    const slowT = findTarget(support.x, support.y, 38, { preferThief: true, preferFast: true });
-    if (slowT) {
-      support.turretYaw = Math.atan2(slowT.y - support.y, slowT.x - support.x);
-      support.fireCd -= dt * fm.fireRateMult;
-      if (support.fireCd <= 0) {
-        support.fireCd = 0.9;
-        const dist = Math.hypot(slowT.x - support.x, slowT.y - support.y);
-        const alreadyTethered = harpoons.some(h => h.src === support);
-        if (!alreadyTethered && dist < 24) {
-          // Latch friendly Cryo-Harpoon Tether to yank & freeze enemy!
-          harpoons.push({ src: support, dst: slowT, friendly: true, life: 0, maxLife: 2.2 });
-          spawnSparks(slowT.x, slowT.y, slowT.z + 0.6, 6, '#b197fc');
-        } else {
-          const spd = 60;
-          const mx = support.x + Math.cos(support.turretYaw) * 0.9;
-          const my = support.y + Math.sin(support.turretYaw) * 0.9;
-          const mz = support.z + support.lz * 0.5 + 0.42;
-          const dx = slowT.x - mx, dy = slowT.y - my, dz = slowT.z - mz;
-          const dl = Math.hypot(dx, dy, dz) || 1;
-          spawnBullet(mx, my, mz, (dx / dl) * spd, (dy / dl) * spd, (dz / dl) * spd, true, 7, '#b197fc', true);
-        }
-      }
-    }
-    // Deploy Road Spikes (地刺) behind the convoy every ~2.6s!
-    spikeDeployCd -= dt;
-    if (spikeDeployCd <= 0 && roadSpikes.length < 5) {
-      spikeDeployCd = 2.6;
-      roadSpikes.push({
-        x: support.x - 2.2,
-        y: clamp(support.y + rand(-2.5, 2.5), -7.5, 7.5),
-        width: 4.4,
-        hits: 2,
-        life: 0,
-      });
-    }
-    // Repair pulse to most damaged friendly vehicle
-    support.repairCd -= dt * fm.repairMult;
-    if (support.repairCd <= 0) {
-      support.repairCd = 0.85;
-      const friendlies = [...rigCars, ...escorts];
-      let wounded = null;
-      let lowestRatio = 0.98;
-      for (let i = 0; i < friendlies.length; i++) {
-        const f = friendlies[i];
-        if (f === support) continue;
-        const r = f.hp / f.maxHp;
-        if (r < lowestRatio && Math.hypot(f.x - support.x, f.y - support.y) < 28) {
-          lowestRatio = r;
-          wounded = f;
-        }
-      }
-      if (wounded) {
-        wounded.hp = Math.min(wounded.maxHp, wounded.hp + 16 * fm.repairMult);
-        repairBeams.push({
-          x0: support.x, y0: support.y, z0: support.z + 0.8,
-          x1: wounded.x, y1: wounded.y, z1: wounded.z + 0.8,
-          life: 0, maxLife: 0.35,
-        });
-        spawnSparks(wounded.x, wounded.y, wounded.z + 0.9, 5, '#69db7c');
-      }
-    }
-
-    // 7. Escort 4 (Bombardier): Parabolic AoE Napalm Mortar + Close Flamethrower
-    const bomb = escorts[3];
-    const bombT = findTarget(bomb.x, bomb.y, 54, {});
-    if (bombT) {
-      bomb.turretYaw = Math.atan2(bombT.y - bomb.y, bombT.x - bomb.x);
-      bomb.fireCd -= dt * fm.fireRateMult;
-      if (bomb.fireCd <= 0) {
-        bomb.fireCd = 1.1;
-        const flightTime = clamp(Math.hypot(bombT.x - bomb.x, bombT.y - bomb.y) / 36, 0.44, 0.9);
-        const tx = bombT.x + bombT.vx * flightTime * 0.65;
-        const ty = bombT.y + bombT.vy * flightTime * 0.65;
-        spawnShell(bomb.x, bomb.y, bomb.z + bomb.lz * 0.5 + 0.55, tx, ty, flightTime, 5.8 * fm.aoeMult, true);
-        muzzleFlashes.push({
-          x: bomb.x + Math.cos(bomb.turretYaw) * 1.3,
-          y: bomb.y + Math.sin(bomb.turretYaw) * 1.3,
-          z: bomb.z + bomb.lz * 0.5 + 0.55,
-          size: 0.95, color: '#ffbe0b', life: 0, maxLife: 0.08,
-        });
-      }
-    }
-    bomb.flameTimer -= dt;
-    if (bomb.flameTimer <= 0) {
-      for (let i = 0; i < enemies.length; i++) {
-        const e = enemies[i];
-        const dx = e.x - bomb.x, dy = e.y - bomb.y;
-        if (Math.hypot(dx, dy) < 8.0) {
-          bomb.flameTimer = 0.048;
-          const ang = Math.atan2(dy, dx);
-          for (let k = 0; k < 2; k++) {
-            spawnFire(
-              bomb.x + Math.cos(ang) * 1.0,
-              bomb.y + Math.sin(ang) * 1.0,
-              bomb.z + 0.35,
-              Math.cos(ang) * 18 - roadSpeed * 0.12 + rand(-1.5, 1.5),
-              Math.sin(ang) * 18 + rand(-1.5, 1.5),
-              rand(0.4, 2.0),
-              rand(0.5, 0.8),
-              0.28
-            );
-          }
-          damageEnemy(e, 2.8);
-          break;
-        }
-      }
-    }
-  }
-
-  function updateProjectiles(dt) {
-    for (let i = bullets.length - 1; i >= 0; i--) {
-      const b = bullets[i];
-      b.life += dt;
-      if (b.life >= b.maxLife) {
-        bullets.splice(i, 1);
-        continue;
-      }
-      b.px = b.x; b.py = b.y; b.pz = b.z;
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      b.z += b.vz * dt;
-
-      if (b.z <= 0.05) {
-        spawnDust(b.x, b.y, 0.14, 0.3, 0.25);
-        bullets.splice(i, 1);
-        continue;
-      }
-
-      if (b.friendly) {
-        let hit = false;
-        for (let j = enemies.length - 1; j >= 0; j--) {
-          const e = enemies[j];
-          if (
-            Math.abs(b.x - e.x) < e.lx * 0.65 &&
-            Math.abs(b.y - e.y) < e.ly * 0.7 &&
-            Math.abs(b.z - e.z) < e.lz * 0.95
-          ) {
-            if (b.appliesSlow) {
-              e.slowTimer = Math.max(e.slowTimer, 2.4);
-              e.vx -= 4.5;
-              spawnSparks(b.x, b.y, b.z, 4, '#b197fc');
-            }
-            damageEnemy(e, b.damage, b.x, b.y, b.z);
-            hit = true;
-            break;
-          }
-        }
-        if (hit) bullets.splice(i, 1);
-      } else {
-        let hit = false;
-        for (let c = 0; c < rigCars.length; c++) {
-          const car = rigCars[c];
-          if (
-            Math.abs(b.x - car.x) < car.lx * 0.55 &&
-            Math.abs(b.y - car.y) < car.ly * 0.55 &&
-            Math.abs(b.z - car.z) < car.lz * 0.85
-          ) {
-            damageRigCar(car, b.damage, b.y - car.y);
-            spawnSparks(b.x, b.y, b.z, 4);
-            hit = true;
-            break;
-          }
-        }
-        if (!hit) {
-          for (let k = 0; k < escorts.length; k++) {
-            const es = escorts[k];
-            if (
-              Math.abs(b.x - es.x) < es.lx * 0.55 &&
-              Math.abs(b.y - es.y) < es.ly * 0.55 &&
-              Math.abs(b.z - es.z) < es.lz * 0.85
-            ) {
-              es.hp = Math.max(25, es.hp - b.damage);
-              es.hitFlash = 0.06;
-              spawnSparks(b.x, b.y, b.z, 4);
-              hit = true;
-              break;
-            }
-          }
-        }
-        if (hit) bullets.splice(i, 1);
-      }
-    }
-
-    for (let i = shells.length - 1; i >= 0; i--) {
-      const s = shells[i];
-      s.life += dt;
-      s.vz -= GRAVITY * dt;
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
-      s.z += s.vz * dt;
-
-      s.smokeTimer -= dt;
-      if (s.smokeTimer <= 0) {
-        s.smokeTimer = 0.035;
-        spawnSmoke(s.x, s.y, s.z, false, 0.28);
-      }
-
-      let detonate = s.z <= 0.25 || s.life >= s.maxLife;
-      if (!detonate && s.friendly) {
-        for (let j = 0; j < enemies.length; j++) {
-          const e = enemies[j];
-          if (
-            Math.abs(s.x - e.x) < e.lx * 0.65 &&
-            Math.abs(s.y - e.y) < e.ly * 0.65 &&
-            Math.abs(s.z - e.z) < e.lz * 0.9
-          ) {
-            detonate = true;
-            break;
-          }
-        }
-      }
-
-      if (detonate) {
-        const ex = s.x, ey = s.y, ez = Math.max(0.3, s.z);
-        spawnExplosion(ex, ey, ez, s.friendly ? 0.9 : 0.75);
-        const blastR = s.blastRadius;
-        if (s.friendly) {
-          // Leave burning napalm pool on highway!
-          napalmPatches.push({ x: ex, y: ey, r: 2.8, life: 0, maxLife: 2.5, tick: 0 });
-          for (let j = enemies.length - 1; j >= 0; j--) {
-            const e = enemies[j];
-            const d = Math.hypot(e.x - ex, e.y - ey);
-            if (d < blastR) {
-              const falloff = 1 - d / blastR;
-              const ang = Math.atan2(e.y - ey, e.x - ex);
-              e.vx += Math.cos(ang) * 10 * falloff;
-              e.vy += Math.sin(ang) * 10 * falloff;
-              damageEnemy(e, 34 * (0.4 + 0.6 * falloff));
-            }
-          }
-        } else {
-          // Enemy boss mortar damages nearby convoy cars
-          for (let c = 0; c < rigCars.length; c++) {
-            const car = rigCars[c];
-            if (Math.hypot(car.x - ex, car.y - ey) < blastR) {
-              damageRigCar(car, 14, car.y - ey);
-            }
-          }
-          for (let k = 0; k < escorts.length; k++) {
-            const es = escorts[k];
-            if (Math.hypot(es.x - ex, es.y - ey) < blastR) {
-              es.hp = Math.max(25, es.hp - 14);
-              es.hitFlash = 0.08;
-            }
-          }
-        }
-        shells.splice(i, 1);
-      }
-    }
-  }
-
-  function queueProjectiles() {
-    // Long, crisp glowing tracer streaks with white-hot cores!
-    for (let i = 0; i < bullets.length; i++) {
-      const b = bullets[i];
-      const depth = b.x + b.y - b.z * 0.2;
-      queueDraw(depth, () => {
-        const tailScale = 0.065; // ~4x longer than 1-frame step so bullets pop visually
-        const p0 = project(b.x - b.vx * tailScale, b.y - b.vy * tailScale, Math.max(0.05, b.z - b.vz * tailScale));
-        const p1 = project(b.x, b.y, b.z);
-        ctx.strokeStyle = b.color;
-        ctx.lineWidth = b.friendly ? 3.2 : 2.8;
-        ctx.beginPath();
-        ctx.moveTo(p0[0], p0[1]);
-        ctx.lineTo(p1[0], p1[1]);
-        ctx.stroke();
-
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        ctx.moveTo(lerp(p0[0], p1[0], 0.45), lerp(p0[1], p1[1], 0.45));
-        ctx.lineTo(p1[0], p1[1]);
-        ctx.stroke();
-      });
-    }
-
-    for (let i = 0; i < shells.length; i++) {
-      const s = shells[i];
-      const depth = s.x + s.y - s.z * 0.2;
-      queueDraw(depth, () => {
-        drawShadow(s.x, s.y, s.z, 0.55, 0.55, 0);
-        drawBox(s.x, s.y, s.z, 0.62, 0.44, 0.44, s.friendly ? '#ffd43b' : '#ff4d4d', 1, true);
-      });
-    }
-  }
-
-  // --- Foreground Atmosphere ---
-  function drawAtmosphere() {
-    ctx.lineWidth = 1.3;
-    for (let i = 0; i < windLines.length; i++) {
-      const w = windLines[i];
-      const x0 = w.x * W;
-      const y0 = w.y * H;
-      ctx.strokeStyle = `rgba(245, 214, 168, ${w.alpha.toFixed(3)})`;
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(x0 - w.len * COS30, y0 + w.len * SIN30);
-      ctx.stroke();
-    }
-
-    const ur = ctx.createRadialGradient(W * 0.96, H * 0.06, 20, W * 0.96, H * 0.06, Math.max(W, H) * 0.48);
-    ur.addColorStop(0, 'rgba(232, 182, 118, 0.34)');
-    ur.addColorStop(1, 'rgba(232, 182, 118, 0)');
-    ctx.fillStyle = ur;
-    ctx.fillRect(0, 0, W, H);
-
-    const ll = ctx.createRadialGradient(W * 0.04, H * 0.94, 30, W * 0.04, H * 0.94, Math.max(W, H) * 0.48);
-    ll.addColorStop(0, 'rgba(182, 120, 62, 0.36)');
-    ll.addColorStop(1, 'rgba(182, 120, 62, 0)');
-    ctx.fillStyle = ll;
-    ctx.fillRect(0, 0, W, H);
-  }
-
-  // --- Init & Main Loop ---
-  initScenery();
-  for (let i = 0; i < MAX_ENEMIES; i++) {
-    spawnEnemy(i); // Staggered entry from off-screen bottom-left
-  }
-  updateCargoHUD();
-
-  function step(dt) {
-    updateScenery(dt);
-    updateRig(dt);
-    updateEscorts(dt);
-    updateEnemies(dt);
-    updateWrecks(dt);
-    runVehiclePhysics();
-    updateWeapons(dt);
-    updateProjectiles(dt);
-    updateDroppedCrates(dt);
-    updateParticlesAndDebris(dt);
-  }
-
-  function render() {
-    ctx.save();
-    ctx.scale(DPR, DPR);
-
-    drawGround();
-    drawShockwaves();
-
-    renderQueue.length = 0;
-    queueScenery();
-    queueRigAndEscorts();
-    queueEnemiesAndWrecks();
-    queueDroppedCrates();
-    queueProjectiles();
-    queueParticlesAndDebris();
-
-    renderQueue.sort((a, b) => b.depth - a.depth);
-    for (let i = 0; i < renderQueue.length; i++) {
-      renderQueue[i].fn();
-    }
-
-    drawAtmosphere();
-    ctx.restore();
-  }
-
-  let lastTs = 0;
-  function frame(ts) {
-    if (!lastTs) lastTs = ts;
-    const dt = Math.min((ts - lastTs) / 1000, 0.05);
-    lastTs = ts;
-    step(dt);
-    render();
-    requestAnimationFrame(frame);
-  }
-
-  requestAnimationFrame(frame);
-})();
-</script>
+  <canvas id="c" tabindex="0"></canvas>
+
+  <div id="hud">
+    <div id="hud-top">
+      <!-- Top-Left: HP, Core Temp, Spine & Space Overdrive -->
+      <div id="hud-tl" class="hud-panel">
+        <div class="stat-block tl-hp">
+          <div class="stat-row">
+            <span>裝甲 HP</span>
+            <span id="hud-hp-text">250 / 250</span>
+          </div>
+          <div class="bar-track">
+            <div id="hud-hp-bar" class="bar-fill"></div>
+          </div>
+        </div>
+
+        <div class="stat-block tl-temp">
+          <div class="stat-row">
+            <span>爐心溫度 / 防凍</span>
+            <span id="hud-temp-status">溫熱正常</span>
+          </div>
+          <div class="bar-track temp-track">
+            <div id="hud-temp-bar" class="bar-fill"></div>
+          </div>
+        </div>
+
+        <div class="spine-meta tl-spine">
+          <span id="hud-spine-tag">隨行車廂 0/6・獵隼態</span>
+          <span id="hud-spine-mods"></span>
+        </div>
+
+        <div class="ult-row tl-ult">
+          <span>空白鍵大招</span>
+          <span id="hud-ult-status" class="ready">就緒！</span>
+        </div>
+      </div>
+
+      <!-- Top-Center: Timer, Act & Boss Progress / HP -->
+      <div id="hud-tc" class="hud-panel">
+        <div class="tc-top">
+          <span id="hud-timer">00:00</span>
+          <span id="hud-act">第一幕 蒼白鹽原</span>
+        </div>
+        <div id="hud-boss-progress-wrap">
+          <div id="hud-progress-label">距離中盤Boss《靜默鐘擺》 01:15</div>
+          <div class="bar-track">
+            <div id="hud-progress-bar" class="bar-fill"></div>
+          </div>
+        </div>
+        <div id="hud-boss-hp-wrap" class="hidden">
+          <div class="boss-label-row">
+            <span id="hud-boss-name">中盤Boss《靜默鐘擺》</span>
+            <span id="hud-boss-hp-text">420 / 420</span>
+          </div>
+          <div class="bar-track">
+            <div id="hud-boss-bar" class="bar-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top-Right: Mute Button & Kill/Graft Badges -->
+      <div id="hud-tr">
+        <button id="hud-mute-btn" type="button">🔊 音效</button>
+        <div class="badge-row">
+          <span id="hud-kills" class="hud-panel hud-badge">💀 擊殺 0</span>
+          <span id="hud-grafts" class="hud-panel hud-badge">🔧 嫁接 0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Opening Mission Briefing Banner -->
+    <div id="hud-tutorial">
+      作戰目標：左右閃避並擊破 01:15 / 02:45 兩大 Boss！點發光車廂武裝自己・滿氣按大招！
+    </div>
+
+    <!-- Bottom Minimal Controls Bar (Desktop) -->
+    <div id="hud-controls">
+      A/D 或 W/S：左右閃避｜左鍵 LMB：抓發光車廂武裝自己 / 勾敵人拉絲互撞｜右鍵 RMB：甩飛目標｜空白鍵 Space：超載脈衝大招｜M：靜音
+    </div>
+
+    <!-- Bottom Touch Controls Bar (Mobile / Coarse Pointer) -->
+    <div id="hud-touch">
+      <div class="touch-cluster">
+        <button id="touch-left" class="touch-btn touch-steer" type="button">◀ 左閃</button>
+        <button id="touch-right" class="touch-btn touch-steer" type="button">右閃 ▶</button>
+      </div>
+      <div class="touch-cluster">
+        <button id="touch-sling" class="touch-btn touch-skill" type="button">甩飛</button>
+        <button id="touch-ult" class="touch-btn touch-ult ready" type="button">⚡ 大招</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
 </body>
 </html>
