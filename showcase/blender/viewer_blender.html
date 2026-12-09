@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>《靜默鐘擺・贖罪雙履帶》— Blender 4.0 GLB Showcase</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #11131c;
+      color: #f1f3f5;
+      font-family: system-ui, -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    #viewport canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+    #hud-top-left {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      left: 12px;
+      z-index: 20;
+      pointer-events: none;
+      padding: 8px 13px;
+      border-radius: 10px;
+      background: rgba(13, 16, 25, 0.78);
+      border: 1px solid rgba(255, 169, 77, 0.28);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+      max-width: calc(100vw - 24px);
+    }
+    .boss-title {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      color: #f8f9fa;
+      line-height: 1.25;
+    }
+    .boss-sub {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #ffa94d;
+      margin-top: 2px;
+    }
+    .boss-specs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 5px;
+      font-size: 11px;
+      color: #ced4da;
+    }
+    .spec-pill {
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      white-space: nowrap;
+    }
+    .spec-pill.accent {
+      color: #ffd43b;
+      border-color: rgba(255, 212, 59, 0.35);
+      background: rgba(255, 212, 59, 0.08);
+    }
+    #glb-status {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 30;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(13, 16, 25, 0.9);
+      border: 1px solid rgba(255, 169, 77, 0.5);
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffe8cc;
+    }
+    #hud-dock {
+      position: fixed;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      width: min(940px, calc(100vw - 16px));
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px;
+      border-radius: 12px;
+      background: rgba(13, 16, 25, 0.82);
+      border: 1px solid rgba(255, 169, 77, 0.28);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    }
+    .preset-row {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 5px;
+      width: 100%;
+    }
+    .ctrl-row {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+      align-items: center;
+    }
+    .mode-group {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px;
+      flex: 1.0 1 0%;
+      min-width: 0;
+    }
+    .tool-group {
+      display: grid;
+      grid-template-columns: 0.9fr 0.72fr 0.72fr 1.45fr 1.1fr 1.05fr;
+      gap: 5px;
+      flex: 2.05 1 0%;
+      min-width: 0;
+    }
+    .hud-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(28, 33, 48, 0.85);
+      color: #dee2e6;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 6px 5px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: center;
+      min-width: 0;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.08s ease;
+    }
+    .hud-btn:hover {
+      background: rgba(48, 56, 78, 0.95);
+      border-color: rgba(255, 169, 77, 0.65);
+      color: #ffffff;
+    }
+    .hud-btn:active {
+      transform: scale(0.96);
+    }
+    .hud-btn.active {
+      background: rgba(121, 80, 242, 0.34);
+      border-color: rgba(177, 151, 252, 0.88);
+      color: #f3f0ff;
+      box-shadow: 0 0 10px rgba(132, 94, 247, 0.28);
+    }
+    .hud-btn[data-mode="punish"].active {
+      background: rgba(224, 49, 49, 0.35);
+      border-color: rgba(255, 107, 107, 0.9);
+      color: #fff5f5;
+      box-shadow: 0 0 10px rgba(255, 59, 59, 0.32);
+    }
+    .hud-btn[data-mode="shatter"].active {
+      background: rgba(232, 89, 12, 0.35);
+      border-color: rgba(255, 146, 43, 0.9);
+      color: #fff4e6;
+      box-shadow: 0 0 10px rgba(255, 146, 43, 0.3);
+    }
+    #cycles-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(8, 10, 16, 0.84);
+      backdrop-filter: blur(8px);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    #cycles-modal.open {
+      display: flex;
+    }
+    .cycles-card {
+      width: min(980px, 100%);
+      max-height: 90vh;
+      overflow-y: auto;
+      background: rgba(17, 20, 31, 0.96);
+      border: 1px solid rgba(255, 169, 77, 0.38);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+    .cycles-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 10px;
+    }
+    .cycles-head h3 {
+      font-size: 14px;
+      font-weight: 800;
+      color: #ffe8cc;
+    }
+    #cycles-close {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(40, 46, 66, 0.9);
+      color: #f8f9fa;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .cycles-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .cycles-shot {
+      background: rgba(10, 12, 20, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .cycles-shot img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .cycles-cap {
+      padding: 7px 10px;
+      font-size: 11.5px;
+      color: #ced4da;
+      font-weight: 600;
+    }
+    #webgl-fallback {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      background: #11131c;
+      color: #ff8787;
+      padding: 24px;
+      text-align: center;
+      font-size: 14px;
+    }
+    @media (max-width: 720px) {
+      #hud-top-left {
+        top: max(8px, env(safe-area-inset-top));
+        left: 8px;
+        padding: 6px 10px;
+      }
+      .boss-title { font-size: 13.5px; }
+      .boss-sub { font-size: 9.5px; }
+      .boss-specs { font-size: 10px; margin-top: 3px; gap: 4px; }
+      #hud-dock {
+        bottom: max(8px, env(safe-area-inset-bottom));
+        width: calc(100vw - 14px);
+        padding: 6px;
+        gap: 5px;
+      }
+      .ctrl-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 5px;
+      }
+      .tool-group {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .hud-btn {
+        font-size: 11px;
+        padding: 6px 3px;
+      }
+      .cycles-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="viewport"></div>
+  <div id="glb-status">正在載入 Blender .GLB 模型...</div>
+  <div id="webgl-fallback"></div>
+
+  <div id="hud-top-left">
+    <div class="boss-title">《靜默鐘擺・贖罪雙履帶》</div>
+    <div class="boss-sub">BLENDER 4.0 · BOOLEAN + BEVEL + CYCLES .GLB</div>
+    <div class="boss-specs">
+      <span class="spec-pill accent">Blender 4.0.2 GLB</span>
+      <span class="spec-pill">HP 420</span>
+      <span class="spec-pill">跨距 9.6m</span>
+      <span class="spec-pill">Packed PBR Maps</span>
+    </div>
+  </div>
+
+  <div id="hud-dock">
+    <div class="preset-row">
+      <button class="hud-btn" type="button" data-preset="0">0°</button>
+      <button class="hud-btn active" type="button" data-preset="45">45°</button>
+      <button class="hud-btn" type="button" data-preset="90">90°</button>
+      <button class="hud-btn" type="button" data-preset="180">180°</button>
+      <button class="hud-btn" type="button" data-preset="top">TOP</button>
+    </div>
+    <div class="ctrl-row">
+      <div class="mode-group">
+        <button class="hud-btn active" type="button" data-mode="stalk">擺盪 Stalk</button>
+        <button class="hud-btn" type="button" data-mode="punish">紅鏈 Punish</button>
+        <button class="hud-btn" type="button" data-mode="shatter">毀履 Shatter</button>
+      </div>
+      <div class="tool-group">
+        <button class="hud-btn active" id="btn-pods" type="button">外掛艙</button>
+        <button class="hud-btn" id="btn-rot" type="button">自轉</button>
+        <button class="hud-btn" id="btn-wire" type="button">線框</button>
+        <button class="hud-btn" id="btn-cycles" type="button">Cycles 光追圖</button>
+        <button class="hud-btn" id="btn-glb" type="button">下載 .GLB</button>
+        <button class="hud-btn" id="btn-copy" type="button">複製 bpy</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="cycles-modal">
+    <div class="cycles-card">
+      <div class="cycles-head">
+        <h3>Blender 4.0 Cycles CPU 光線追蹤渲染對照</h3>
+        <button id="cycles-close" type="button">關閉</button>
+      </div>
+      <div class="cycles-grid">
+        <div class="cycles-shot">
+          <img id="cycles-img-stalk" alt="Cycles 45-degree Stalk Render" />
+          <div class="cycles-cap">Cycles 45° Hero — 擺盪 Stalk（含布林鏤空立柱、錘痕銅鐘、Cryo 玻璃折射）</div>
+        </div>
+        <div class="cycles-shot">
+          <img id="cycles-img-punish" alt="Cycles 0-degree Punish Render" />
+          <div class="cycles-cap">Cycles 0° Front — 紅鏈 Punish（通紅熱鏈光線彈射＋壓電鹽刺震波）</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+    import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+    import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
+
+window.__EXPORT_BPY_SRC__ = "# Blender 4.0 Authoring, .GLB Export & Cycles Render Script\n# Model: 《靜默鐘擺・贖罪雙履帶》 (The Deafening Pendulum) — Game_Rage-Road\n# Coordinate convention in Blender: -Y = Front (+Z glTF), +Y = Rear (-Z glTF), +Z = Up (+Y glTF), +X = Left Wing, -X = Right Wing\n\nimport math\nimport os\nimport sys\nimport time\nimport bpy\nimport bmesh\nimport numpy as np\nfrom mathutils import Vector, Matrix, Euler\n\nOUT_DIR = \"/home/antigravity/onic404-Liu/Game_Rage-Road/showcase/blender\"\nRENDER_DIR = os.path.join(OUT_DIR, \"renders\")\nTMP_JPG_DIR = \"/tmp/pendulum_build/cycles_jpg\"\nos.makedirs(OUT_DIR, exist_ok=True)\nos.makedirs(RENDER_DIR, exist_ok=True)\nos.makedirs(TMP_JPG_DIR, exist_ok=True)\n\n\n# ---------------------------------------------------------------------------\n# 1. Scene Reset & Collection Setup\n# ---------------------------------------------------------------------------\ndef clear_scene():\n    bpy.ops.wm.read_factory_settings(use_empty=True)\n\n\ndef make_collection(name, parent=None):\n    col = bpy.data.collections.new(name)\n    if parent is None:\n        bpy.context.scene.collection.children.link(col)\n    else:\n        parent.children.link(col)\n    return col\n\n\ndef link_obj(obj, col):\n    for c in list(obj.users_collection):\n        c.objects.unlink(obj)\n    col.objects.link(obj)\n    return obj\n\n\n# ---------------------------------------------------------------------------\n# 2. Procedural NumPy PBR Texture Generator + Blender Image Packing\n# ---------------------------------------------------------------------------\ndef _sobel_normal_rgba(height_2d, strength=2.6):\n    # Wrap-around Sobel filter over [0, 1] height field\n    tl = np.roll(np.roll(height_2d, 1, axis=0), 1, axis=1)\n    t = np.roll(height_2d, 1, axis=0)\n    tr = np.roll(np.roll(height_2d, 1, axis=0), -1, axis=1)\n    l = np.roll(height_2d, 1, axis=1)\n    r = np.roll(height_2d, -1, axis=1)\n    bl = np.roll(np.roll(height_2d, -1, axis=0), 1, axis=1)\n    b = np.roll(height_2d, -1, axis=0)\n    br = np.roll(np.roll(height_2d, -1, axis=0), -1, axis=1)\n\n    dx = (tr + 2.0 * r + br) - (tl + 2.0 * l + bl)\n    dy = (bl + 2.0 * b + br) - (tl + 2.0 * t + tr)\n    nx = -dx * strength\n    ny = -dy * strength\n    nz = np.ones_like(height_2d)\n    inv = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz)\n    rgba = np.ones((height_2d.shape[0], height_2d.shape[1], 4), dtype=np.float32)\n    rgba[..., 0] = (nx * inv) * 0.5 + 0.5\n    rgba[..., 1] = (ny * inv) * 0.5 + 0.5\n    rgba[..., 2] = (nz * inv) * 0.5 + 0.5\n    return rgba\n\n\ndef _pack_rgba_image(name, rgba, colorspace=\"sRGB\"):\n    h, w, _ = rgba.shape\n    img = bpy.data.images.new(name=name, width=w, height=h, alpha=True)\n    img.colorspace_settings.name = colorspace\n    # Flip vertically for Blender bottom-left image origin\n    flipped = np.ascontiguousarray(rgba[::-1, :, :], dtype=np.float32)\n    img.pixels.foreach_set(flipped.ravel())\n    img.update()\n    img.pack()\n    return img\n\n\ndef generate_pbr_texture_sets():\n    rng = np.random.default_rng(420197)\n    N = 512\n    yy, xx = np.mgrid[0:N, 0:N]\n\n    # --- Set 1: DarkIronArmor (512x512) ---\n    albedo = np.zeros((N, N, 4), dtype=np.float32)\n    albedo[..., :3] = np.array([0.22, 0.245, 0.33], dtype=np.float32)\n    albedo[..., 3] = 1.0\n    rough = np.full((N, N), 0.48, dtype=np.float32)\n    height = np.full((N, N), 0.50, dtype=np.float32)\n\n    # Quadrant armor plate tonal shifts\n    q_mask = ((xx // 256) + (yy // 256)) % 2 == 0\n    albedo[q_mask, :3] *= 1.12\n    albedo[~q_mask, :3] *= 0.88\n    rough[q_mask] = 0.43\n    rough[~q_mask] = 0.56\n\n    # Seam grooves at 128/256/384\n    for pos in (128, 256, 384):\n        seam_y = np.abs(yy - pos) <= 2\n        seam_x = np.abs(xx - pos) <= 2\n        seam = seam_y | seam_x\n        albedo[seam, :3] *= 0.42\n        height[seam] = 0.16\n        rough[seam] = 0.72\n\n    # Rivet grid along seams\n    for rx in range(20, N, 32):\n        for ry in (14, 114, 142, 242, 270, 370, 398, 498):\n            d2 = (xx - rx) ** 2 + (yy - ry) ** 2\n            m = d2 <= 11\n            albedo[m, :3] = np.array([0.36, 0.40, 0.49], dtype=np.float32)\n            height[m] = 0.86\n            rough[m] = 0.32\n\n    # Fine diagonal scratches & brushed grain\n    noise = rng.normal(0.0, 0.025, (N, N)).astype(np.float32)\n    albedo[..., :3] = np.clip(albedo[..., :3] + noise[..., None], 0.04, 0.95)\n    height = np.clip(height + noise * 0.6, 0.0, 1.0)\n    for _ in range(180):\n        x0 = int(rng.integers(0, N))\n        y0 = int(rng.integers(0, N))\n        length = int(rng.integers(10, 42))\n        ang = float(rng.uniform(-0.4, 0.4))\n        for s in range(length):\n            sx = (x0 + int(math.cos(ang) * s)) % N\n            sy = (y0 + int(math.sin(ang) * s)) % N\n            albedo[sy, sx, :3] = np.array([0.52, 0.56, 0.66], dtype=np.float32)\n            height[sy, sx] = 0.28\n            rough[sy, sx] = 0.28\n\n    # Lower salt-dust gradient\n    salt_t = np.clip((yy - N * 0.70) / (N * 0.30), 0.0, 1.0)[..., None]\n    salt_col = np.array([0.65, 0.76, 0.84], dtype=np.float32)\n    albedo[..., :3] = albedo[..., :3] * (1.0 - salt_t * 0.22) + salt_col * (salt_t * 0.22)\n    rough = np.clip(rough + salt_t[..., 0] * 0.28, 0.2, 0.92)\n\n    armor_r_rgba = np.ones((N, N, 4), dtype=np.float32)\n    armor_r_rgba[..., :3] = rough[..., None]\n    armor_imgs = (\n        _pack_rgba_image(\"Armor_Albedo\", albedo, \"sRGB\"),\n        _pack_rgba_image(\"Armor_Rough\", armor_r_rgba, \"Non-Color\"),\n        _pack_rgba_image(\"Armor_Normal\", _sobel_normal_rgba(height, 2.5), \"Non-Color\"),\n    )\n\n    # --- Set 2: CastBellBronze (512x512) ---\n    b_alb = np.zeros((N, N, 4), dtype=np.float32)\n    b_alb[..., :3] = np.array([0.58, 0.35, 0.15], dtype=np.float32)\n    b_alb[..., 3] = 1.0\n    b_rgh = np.full((N, N), 0.44, dtype=np.float32)\n    b_hgt = 0.50 + 0.06 * np.sin(yy * 0.14).astype(np.float32)\n\n    # Horizontal casting rings\n    ring_band = (yy % 8) < 3\n    b_alb[ring_band, :3] *= 1.10\n    for _ in range(140):\n        vx = int(rng.integers(0, N))\n        vy = int(rng.integers(0, N))\n        vw = int(rng.integers(2, 8))\n        vh = int(rng.integers(20, 90))\n        is_verd = rng.random() > 0.52\n        ys = np.arange(vy, vy + vh) % N\n        xs = np.arange(vx, vx + vw) % N\n        gy, gx = np.meshgrid(ys, xs, indexing=\"ij\")\n        if is_verd:\n            b_alb[gy, gx, :3] = b_alb[gy, gx, :3] * 0.65 + np.array([0.22, 0.44, 0.39], dtype=np.float32) * 0.35\n            b_rgh[gy, gx] = 0.68\n        else:\n            b_alb[gy, gx, :3] *= 0.70\n            b_rgh[gy, gx] = 0.58\n    for _ in range(90):\n        cx, cy = int(rng.integers(0, N)), int(rng.integers(0, N))\n        rad2 = rng.integers(12, 64)\n        d2 = (xx - cx) ** 2 + (yy - cy) ** 2\n        b_hgt[d2 <= rad2] -= 0.18\n\n    b_r_rgba = np.ones((N, N, 4), dtype=np.float32)\n    b_r_rgba[..., :3] = np.clip(b_rgh, 0.18, 0.92)[..., None]\n    bell_imgs = (\n        _pack_rgba_image(\"Bell_Albedo\", np.clip(b_alb, 0.0, 1.0), \"sRGB\"),\n        _pack_rgba_image(\"Bell_Rough\", b_r_rgba, \"Non-Color\"),\n        _pack_rgba_image(\"Bell_Normal\", _sobel_normal_rgba(np.clip(b_hgt, 0.0, 1.0), 2.8), \"Non-Color\"),\n    )\n\n    # --- Set 3: GantrySteel (512x512) ---\n    g_alb = np.zeros((N, N, 4), dtype=np.float32)\n    g_alb[..., :3] = np.array([0.33, 0.37, 0.44], dtype=np.float32)\n    g_alb[..., 3] = 1.0\n    g_rgh = np.full((N, N), 0.46, dtype=np.float32)\n    g_hgt = np.full((N, N), 0.50, dtype=np.float32)\n    for pos in (128, 256, 384):\n        m = np.abs(yy - pos) <= 2\n        g_alb[m, :3] *= 0.55\n        g_hgt[m] = 0.20\n    brush = rng.normal(0.0, 0.022, (N, N // 8)).repeat(8, axis=1).astype(np.float32)\n    g_alb[..., :3] = np.clip(g_alb[..., :3] + brush[..., None], 0.05, 0.95)\n    g_hgt = np.clip(g_hgt + brush * 1.2, 0.0, 1.0)\n    g_r_rgba = np.ones((N, N, 4), dtype=np.float32)\n    g_r_rgba[..., :3] = g_rgh[..., None]\n    gantry_imgs = (\n        _pack_rgba_image(\"Gantry_Albedo\", g_alb, \"sRGB\"),\n        _pack_rgba_image(\"Gantry_Rough\", g_r_rgba, \"Non-Color\"),\n        _pack_rgba_image(\"Gantry_Normal\", _sobel_normal_rgba(g_hgt, 2.2), \"Non-Color\"),\n    )\n\n    # --- Set 4: TrackManganese (256x256) ---\n    M = 256\n    ty, tx = np.mgrid[0:M, 0:M]\n    t_alb = np.zeros((M, M, 4), dtype=np.float32)\n    t_alb[..., :3] = np.array([0.16, 0.18, 0.22], dtype=np.float32)\n    t_alb[..., 3] = 1.0\n    t_rgh = np.full((M, M), 0.62, dtype=np.float32)\n    t_hgt = np.full((M, M), 0.35, dtype=np.float32)\n    lug = ((ty % 32) >= 6) & ((ty % 32) <= 20) & (tx >= 10) & (tx <= M - 10)\n    t_alb[lug, :3] = np.array([0.23, 0.25, 0.30], dtype=np.float32)\n    t_hgt[lug] = 0.85\n    t_rgh[lug] = 0.46\n    t_r_rgba = np.ones((M, M, 4), dtype=np.float32)\n    t_r_rgba[..., :3] = t_rgh[..., None]\n    track_imgs = (\n        _pack_rgba_image(\"Track_Albedo\", t_alb, \"sRGB\"),\n        _pack_rgba_image(\"Track_Rough\", t_r_rgba, \"Non-Color\"),\n        _pack_rgba_image(\"Track_Normal\", _sobel_normal_rgba(t_hgt, 3.0), \"Non-Color\"),\n    )\n\n    return {\n        \"armor\": armor_imgs,\n        \"bell\": bell_imgs,\n        \"gantry\": gantry_imgs,\n        \"track\": track_imgs,\n    }\n\n\n# ---------------------------------------------------------------------------\n# 3. Blender 4.0 Principled BSDF v2 Material Builders\n# ---------------------------------------------------------------------------\ndef set_bsdf(bsdf, names, val):\n    for n in names:\n        if n in bsdf.inputs:\n            bsdf.inputs[n].default_value = val\n            return bsdf.inputs[n]\n    return None\n\n\ndef make_textured_pbr_mat(name, imgs, metallic=0.78, coat=0.14, normal_strength=0.85, tint=(1.0, 1.0, 1.0, 1.0)):\n    mat = bpy.data.materials.new(name=name)\n    mat.use_nodes = True\n    nt = mat.node_tree\n    nt.nodes.clear()\n\n    out = nt.nodes.new(\"ShaderNodeOutputMaterial\")\n    bsdf = nt.nodes.new(\"ShaderNodeBsdfPrincipled\")\n    bsdf.inputs[\"Metallic\"].default_value = metallic\n    set_bsdf(bsdf, [\"Coat Weight\", \"Clearcoat\"], coat)\n    set_bsdf(bsdf, [\"Coat Roughness\", \"Clearcoat Roughness\"], 0.45)\n\n    tex_alb = nt.nodes.new(\"ShaderNodeTexImage\")\n    tex_alb.image = imgs[0]\n    tex_rgh = nt.nodes.new(\"ShaderNodeTexImage\")\n    tex_rgh.image = imgs[1]\n    tex_nrm = nt.nodes.new(\"ShaderNodeTexImage\")\n    tex_nrm.image = imgs[2]\n\n    nrm_node = nt.nodes.new(\"ShaderNodeNormalMap\")\n    nrm_node.inputs[\"Strength\"].default_value = normal_strength\n\n    if tint != (1.0, 1.0, 1.0, 1.0):\n        mix = nt.nodes.new(\"ShaderNodeMix\")\n        mix.data_type = \"RGBA\"\n        mix.blend_type = \"MULTIPLY\"\n        mix.inputs[\"Factor\"].default_value = 1.0\n        mix.inputs[7].default_value = tint\n        nt.links.new(tex_alb.outputs[\"Color\"], mix.inputs[6])\n        nt.links.new(mix.outputs[2], bsdf.inputs[\"Base Color\"])\n    else:\n        nt.links.new(tex_alb.outputs[\"Color\"], bsdf.inputs[\"Base Color\"])\n\n    nt.links.new(tex_rgh.outputs[\"Color\"], bsdf.inputs[\"Roughness\"])\n    nt.links.new(tex_nrm.outputs[\"Color\"], nrm_node.inputs[\"Color\"])\n    nt.links.new(nrm_node.outputs[\"Normal\"], bsdf.inputs[\"Normal\"])\n    nt.links.new(bsdf.outputs[\"BSDF\"], out.inputs[\"Surface\"])\n    return mat\n\n\ndef make_solid_mat(\n    name,\n    color,\n    metallic=0.8,\n    roughness=0.4,\n    coat=0.0,\n    emission=None,\n    emission_strength=0.0,\n    alpha=1.0,\n):\n    mat = bpy.data.materials.new(name=name)\n    mat.use_nodes = True\n    bsdf = mat.node_tree.nodes.get(\"Principled BSDF\")\n    bsdf.inputs[\"Base Color\"].default_value = (*color[:3], 1.0)\n    bsdf.inputs[\"Metallic\"].default_value = metallic\n    bsdf.inputs[\"Roughness\"].default_value = roughness\n    set_bsdf(bsdf, [\"Coat Weight\", \"Clearcoat\"], coat)\n    set_bsdf(bsdf, [\"Coat Roughness\", \"Clearcoat Roughness\"], 0.08)\n    if emission is not None:\n        set_bsdf(bsdf, [\"Emission Color\", \"Emission\"], (*emission[:3], 1.0))\n        set_bsdf(bsdf, [\"Emission Strength\"], emission_strength)\n    if alpha < 0.999:\n        mat.blend_method = \"BLEND\"\n        bsdf.inputs[\"Alpha\"].default_value = alpha\n    return mat\n\n\n# ---------------------------------------------------------------------------\n# 4. BMesh Geometry, Box-UV, Booleans, Bevels & Curves Helpers\n# ---------------------------------------------------------------------------\ndef assign_box_uv(bm, scale=0.32):\n    uv_layer = bm.loops.layers.uv.verify()\n    for face in bm.faces:\n        n = face.normal\n        ax, ay, az = abs(n.x), abs(n.y), abs(n.z)\n        for loop in face.loops:\n            co = loop.vert.co\n            if az >= ax and az >= ay:\n                u, v = co.x * scale, co.y * scale\n            elif ax >= ay and ax >= az:\n                u, v = co.y * scale, co.z * scale\n            else:\n                u, v = co.x * scale, co.z * scale\n            loop[uv_layer].uv = (u, v)\n\n\ndef finalize_bmesh_object(name, bm, col, mat=None, smooth=False, uv_scale=0.30, bevel_w=0.0, bevel_seg=2):\n    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)\n    assign_box_uv(bm, scale=uv_scale)\n    mesh = bpy.data.meshes.new(name + \"_Mesh\")\n    bm.to_mesh(mesh)\n    bm.free()\n    if smooth:\n        for poly in mesh.polygons:\n            poly.use_smooth = True\n    obj = bpy.data.objects.new(name, mesh)\n    link_obj(obj, col)\n    if mat is not None:\n        obj.data.materials.append(mat)\n    if bevel_w > 0.0:\n        bev = obj.modifiers.new(name=\"Bevel\", type=\"BEVEL\")\n        bev.width = bevel_w\n        bev.segments = bevel_seg\n        bev.limit_method = \"ANGLE\"\n        bev.angle_limit = math.radians(30.0)\n        bev.harden_normals = False\n    return obj\n\n\ndef apply_boolean_cut(target_obj, cutter_obj, operation=\"DIFFERENCE\"):\n    mod = target_obj.modifiers.new(name=\"BoolCut\", type=\"BOOLEAN\")\n    mod.operation = operation\n    mod.solver = \"FAST\"\n    mod.object = cutter_obj\n    bpy.context.view_layer.update()\n    with bpy.context.temp_override(object=target_obj, active_object=target_obj):\n        bpy.ops.object.modifier_apply(modifier=mod.name)\n    bpy.data.objects.remove(cutter_obj, do_unlink=True)\n\n\ndef make_box_bm(sx, sy, sz, offset=(0.0, 0.0, 0.0)):\n    bm = bmesh.new()\n    bmesh.ops.create_cube(bm, size=1.0)\n    bmesh.ops.scale(bm, vec=(sx, sy, sz), verts=bm.verts)\n    if offset != (0.0, 0.0, 0.0):\n        bmesh.ops.translate(bm, vec=offset, verts=bm.verts)\n    return bm\n\n\ndef make_side_extrude_bm(poly_yz, width_x, x_center=0.0):\n    # poly_yz: list of (y_bl, z_bl) in Blender space (-Y=Front, +Y=Rear, +Z=Up)\n    bm = bmesh.new()\n    verts_l = [bm.verts.new((x_center - width_x * 0.5, p[0], p[1])) for p in poly_yz]\n    f0 = bm.faces.new(verts_l)\n    res = bmesh.ops.extrude_face_region(bm, geom=[f0])\n    ext_verts = [g for g in res[\"geom\"] if isinstance(g, bmesh.types.BMVert)]\n    bmesh.ops.translate(bm, vec=(width_x, 0.0, 0.0), verts=ext_verts)\n    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)\n    return bm\n\n\ndef make_front_extrude_bm(poly_xz, depth_y, y_center=0.0):\n    # poly_xz: list of (x_bl, z_bl)\n    bm = bmesh.new()\n    verts_f = [bm.verts.new((p[0], y_center - depth_y * 0.5, p[1])) for p in poly_xz]\n    f0 = bm.faces.new(verts_f)\n    res = bmesh.ops.extrude_face_region(bm, geom=[f0])\n    ext_verts = [g for g in res[\"geom\"] if isinstance(g, bmesh.types.BMVert)]\n    bmesh.ops.translate(bm, vec=(0.0, depth_y, 0.0), verts=ext_verts)\n    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)\n    return bm\n\n\ndef make_lathe_z_bm(profile_rz, steps=32):\n    # profile_rz: list of (r, z) revolved around Z axis\n    bm = bmesh.new()\n    verts = [bm.verts.new((r, 0.0, z)) for r, z in profile_rz]\n    edges = [bm.edges.new((verts[i], verts[i + 1])) for i in range(len(verts) - 1)]\n    bmesh.ops.spin(\n        bm,\n        geom=verts + edges,\n        cent=(0.0, 0.0, 0.0),\n        axis=(0.0, 0.0, 1.0),\n        angle=math.pi * 2.0,\n        steps=steps,\n        use_merge=True,\n    )\n    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)\n    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)\n    return bm\n\n\ndef make_curve_obj(name, points, radius, col, mat, bevel_res=4, cyclic=False):\n    cdata = bpy.data.curves.new(name=name + \"_Curve\", type=\"CURVE\")\n    cdata.dimensions = \"3D\"\n    cdata.resolution_u = 3 if bevel_res <= 2 else 8\n    cdata.bevel_depth = radius\n    cdata.bevel_resolution = bevel_res\n    cdata.use_fill_caps = True\n    spline = cdata.splines.new(\"NURBS\" if len(points) >= 4 else \"POLY\")\n    spline.points.add(len(points) - 1)\n    for idx, pt in enumerate(points):\n        spline.points[idx].co = (pt[0], pt[1], pt[2], 1.0)\n    if spline.type == \"NURBS\":\n        spline.use_endpoint_u = True\n        spline.order_u = min(4, len(points))\n    spline.use_cyclic_u = cyclic\n    obj = bpy.data.objects.new(name, cdata)\n    link_obj(obj, col)\n    obj.data.materials.append(mat)\n    return obj\n\n\ndef make_empty(name, loc=(0.0, 0.0, 0.0), col=None, parent=None):\n    emp = bpy.data.objects.new(name, None)\n    emp.empty_display_size = 0.4\n    emp.empty_display_type = \"PLAIN_AXES\"\n    emp.location = loc\n    link_obj(emp, col)\n    if parent is not None:\n        emp.parent = parent\n    return emp\n\n\n# ---------------------------------------------------------------------------\n# 5. Build Full Boss Hierarchy\n# ---------------------------------------------------------------------------\ndef build_boss():\n    clear_scene()\n    imgs = generate_pbr_texture_sets()\n\n    # Materials\n    armor_mat = make_textured_pbr_mat(\"DarkIronArmorMat\", imgs[\"armor\"], metallic=0.78, coat=0.14, normal_strength=0.88)\n    damaged_armor_mat = make_textured_pbr_mat(\n        \"DamagedArmorMat\", imgs[\"armor\"], metallic=0.72, coat=0.05, normal_strength=1.0, tint=(0.76, 0.42, 0.38, 1.0)\n    )\n    gantry_mat = make_textured_pbr_mat(\"GantrySteelMat\", imgs[\"gantry\"], metallic=0.76, coat=0.12, normal_strength=0.80)\n    bell_mat = make_textured_pbr_mat(\"CastBellBronzeMat\", imgs[\"bell\"], metallic=0.82, coat=0.18, normal_strength=0.95)\n    track_mat = make_textured_pbr_mat(\"TrackManganeseMat\", imgs[\"track\"], metallic=0.65, coat=0.05, normal_strength=1.0)\n\n    dark_steel_mat = make_solid_mat(\"DarkSteelMat\", (0.14, 0.16, 0.21), metallic=0.86, roughness=0.40)\n    chrome_mat = make_solid_mat(\"ChromeMat\", (0.58, 0.62, 0.69), metallic=0.92, roughness=0.26, coat=0.35)\n    hazard_yellow_mat = make_solid_mat(\"HazardYellowMat\", (0.95, 0.72, 0.08), metallic=0.40, roughness=0.36, coat=0.3)\n    chain_mat = make_solid_mat(\n        \"ChainSteelMat\", (0.52, 0.56, 0.62), metallic=0.88, roughness=0.34, emission=(1.0, 0.14, 0.10), emission_strength=0.0\n    )\n    visor_emissive_mat = make_solid_mat(\n        \"VisorCrimsonMat\", (1.0, 0.22, 0.28), metallic=0.1, roughness=0.22, emission=(1.0, 0.16, 0.18), emission_strength=4.5\n    )\n    headlight_mat = make_solid_mat(\n        \"HeadlightGlowMat\", (1.0, 0.94, 0.72), metallic=0.1, roughness=0.15, emission=(1.0, 0.88, 0.45), emission_strength=4.2\n    )\n    horn_driver_mat = make_solid_mat(\n        \"HornPiezoMat\", (0.52, 0.36, 0.96), metallic=0.15, roughness=0.25, emission=(0.48, 0.28, 0.96), emission_strength=3.6\n    )\n    cryo_vat_mat = make_solid_mat(\n        \"CryoVatGlassMat\", (0.18, 0.78, 0.86), metallic=0.08, roughness=0.12, coat=1.0, emission=(0.06, 0.55, 0.65), emission_strength=1.1, alpha=0.82\n    )\n    cryo_frost_mat = make_solid_mat(\n        \"CryoFrostMat\", (0.76, 0.92, 0.95), metallic=0.20, roughness=0.34, coat=0.45, emission=(0.25, 0.72, 0.80), emission_strength=0.25\n    )\n    turbine_shell_mat = make_solid_mat(\"TurbineOrangeMat\", (0.96, 0.42, 0.06), metallic=0.68, roughness=0.34, coat=0.45)\n    turbine_glow_mat = make_solid_mat(\n        \"TurbineBurnerMat\", (1.0, 0.92, 0.72), metallic=0.1, roughness=0.20, emission=(1.0, 0.52, 0.12), emission_strength=5.2\n    )\n    salt_thorn_mat = make_solid_mat(\n        \"SaltThornMat\", (0.62, 0.84, 0.99), metallic=0.08, roughness=0.14, coat=1.0, emission=(0.20, 0.75, 0.88), emission_strength=0.65, alpha=0.86\n    )\n    slam_ring_mat = make_solid_mat(\n        \"SlamRingMat\", (1.0, 0.22, 0.35), metallic=0.0, roughness=0.4, emission=(1.0, 0.18, 0.30), emission_strength=3.2, alpha=0.72\n    )\n    breach_crack_mat = make_solid_mat(\n        \"BreachCrackMat\", (1.0, 0.48, 0.12), metallic=0.1, roughness=0.2, emission=(1.0, 0.32, 0.02), emission_strength=6.0\n    )\n    smoke_mat = make_solid_mat(\"SmokeSootMat\", (0.12, 0.13, 0.16), metallic=0.0, roughness=0.95, alpha=0.76)\n    ember_mat = make_solid_mat(\n        \"EmberSparkMat\", (1.0, 0.75, 0.18), metallic=0.0, roughness=0.3, emission=(1.0, 0.55, 0.08), emission_strength=4.5\n    )\n\n    # Collections\n    col_root = bpy.context.scene.collection\n    col_left = make_collection(\"01_LeftCrawler\")\n    col_right = make_collection(\"02_RightCrawler\")\n    col_gantry = make_collection(\"03_GantryArchway\")\n    col_bell = make_collection(\"04_ChurchBellRig\")\n    col_pods = make_collection(\"05_DetachablePods\")\n    col_fx = make_collection(\"06_BattleFX\")\n    col_studio = make_collection(\"07_StudioRig\")\n\n    boss_root = make_empty(\"PendulumBossRoot\", (0, 0, 0), col_root)\n    TRACK_OFFSET_X = 4.80\n\n    # --- Helper: Build Crawler Side (+1 Left, -1 Right) ---\n    def build_crawler(side_sign):\n        is_left = side_sign > 0\n        prefix = \"Left\" if is_left else \"Right\"\n        col = col_left if is_left else col_right\n        c_root = make_empty(f\"{prefix}CrawlerRoot\", (side_sign * TRACK_OFFSET_X, 0.0, 0.0), col, boss_root)\n\n        # 1. Track Loop & 36 Articulated Grouser Pads (-Y = Front, +Y = Rear, +Z = Up, minZ = 0.000)\n        rear_c = (2.58, 0.80, 0.44)   # y_bl = +2.58 (Rear)\n        front_c = (-2.60, 0.84, 0.42) # y_bl = -2.60 (Front)\n        flat_z = 0.052\n\n        loop_pts = []\n        # Bottom flat run: Rear -> Front (counter-clockwise in Y-Z? Let's trace explicitly!)\n        loop_pts.extend([(1.78, flat_z), (0.0, flat_z), (-1.78, flat_z)])\n        loop_pts.append((-2.38, 0.28))\n        # Front idler arc (pointing -Y)\n        for k in range(8):\n            a = -0.35 * math.pi + (k / 7.0) * (0.9 * math.pi)\n            loop_pts.append((\n                front_c[0] - math.cos(a) * (front_c[2] + 0.04),\n                front_c[1] + math.sin(a) * (front_c[2] + 0.04),\n            ))\n        # Top return run\n        loop_pts.extend([(-1.45, 1.32), (0.0, 1.33), (1.45, 1.32)])\n        # Rear sprocket arc (pointing +Y)\n        for k in range(8):\n            a = 0.48 * math.pi + (k / 7.0) * (0.9 * math.pi)\n            loop_pts.append((\n                rear_c[0] - math.cos(a) * (rear_c[2] + 0.04),\n                rear_c[1] + math.sin(a) * (rear_c[2] + 0.04),\n            ))\n        loop_pts.append((2.38, 0.26))\n\n        # Continuous manganese belt band (outer loop minus inner loop in Y-Z plane)\n        bm_belt = bmesh.new()\n        cy_c, cz_c = 0.0, 0.68\n        outer_v = [bm_belt.verts.new((-0.53, p[0], p[1])) for p in loop_pts]\n        inner_v = []\n        for p in loop_pts:\n            dy = p[0] - cy_c\n            dz = p[1] - cz_c\n            ln = math.hypot(dy, dz) or 1.0\n            inner_v.append(bm_belt.verts.new((-0.53, p[0] - (dy / ln) * 0.075, max(0.095, p[1] - (dz / ln) * 0.075))))\n        n_l = len(loop_pts)\n        ring_faces = []\n        for i in range(n_l):\n            j = (i + 1) % n_l\n            ring_faces.append(bm_belt.faces.new((outer_v[i], outer_v[j], inner_v[j], inner_v[i])))\n        res_b = bmesh.ops.extrude_face_region(bm_belt, geom=ring_faces)\n        ext_bv = [g for g in res_b[\"geom\"] if isinstance(g, bmesh.types.BMVert)]\n        bmesh.ops.translate(bm_belt, vec=(1.06, 0.0, 0.0), verts=ext_bv)\n        belt_obj = finalize_bmesh_object(f\"{prefix}TrackBelt\", bm_belt, col, track_mat, bevel_w=0.012, bevel_seg=1)\n        belt_obj.parent = c_root\n\n        # 36 Articulated Grouser Pads\n        seg_lens = []\n        total_len = 0.0\n        for i in range(n_l):\n            p0 = loop_pts[i]\n            p1 = loop_pts[(i + 1) % n_l]\n            d = math.hypot(p1[0] - p0[0], p1[1] - p0[1])\n            seg_lens.append(d)\n            total_len += d\n\n        bm_pads = bmesh.new()\n        bm_broken_pads = bmesh.new() if is_left else None\n        for k in range(36):\n            target_s = (k / 36.0) * total_len\n            acc = 0.0\n            idx = 0\n            while idx < n_l - 1 and acc + seg_lens[idx] < target_s:\n                acc += seg_lens[idx]\n                idx += 1\n            p0 = loop_pts[idx]\n            p1 = loop_pts[(idx + 1) % n_l]\n            sl = max(seg_lens[idx], 1e-4)\n            u = (target_s - acc) / sl\n            py = p0[0] + (p1[0] - p0[0]) * u\n            pz = p0[1] + (p1[1] - p0[1]) * u\n            ty = (p1[0] - p0[0]) / sl\n            tz = (p1[1] - p0[1]) / sl\n            # Determine outward normal pointing away from track center (0, 0.68)\n            ny, nz = tz, -ty\n            if ny * (py - 0.0) + nz * (pz - 0.68) < 0:\n                ny, nz = -ny, -nz\n\n            pz_clamped = max(0.044, pz + nz * 0.008)\n            py_pos = py + ny * 0.008\n            # Angle around X so local -Z maps to (ny, nz): rotateX(theta) maps (0,0,-1)->(0, sin(theta), -cos(theta))\n            rx = math.atan2(ny, -nz)\n            target_bm = bm_broken_pads if (is_left and 15 <= k <= 20) else bm_pads\n\n            # Base shoe + grouser cleat\n            pad_verts = bmesh.ops.create_cube(target_bm, size=1.0)[\"verts\"]\n            bmesh.ops.scale(target_bm, vec=(1.18, 0.27, 0.052), verts=pad_verts)\n            lug_verts = bmesh.ops.create_cube(target_bm, size=1.0)[\"verts\"]\n            bmesh.ops.scale(target_bm, vec=(1.15, 0.065, 0.036), verts=lug_verts)\n            bmesh.ops.translate(target_bm, vec=(0.0, 0.0, -0.025), verts=lug_verts)\n\n            both = pad_verts + lug_verts\n            rot_m = Matrix.Rotation(rx, 4, \"X\")\n            bmesh.ops.rotate(target_bm, cent=(0, 0, 0), matrix=rot_m.to_3x3(), verts=both)\n            bmesh.ops.translate(target_bm, vec=(0.0, py_pos, pz_clamped), verts=both)\n\n        pads_obj = finalize_bmesh_object(f\"{prefix}TrackPads\", bm_pads, col, track_mat, bevel_w=0.008, bevel_seg=1)\n        pads_obj.parent = c_root\n        if bm_broken_pads is not None:\n            bp_obj = finalize_bmesh_object(\"LeftBrokenPads\", bm_broken_pads, col, track_mat, bevel_w=0.008, bevel_seg=1)\n            bp_obj.parent = c_root\n\n        # 2. Road Wheels, Front Idler, Toothed Rear Sprocket, Return Rollers & Bogie Springs\n        bm_wheels = bmesh.new()\n        def add_wheel_to_bm(bm, y_pos, z_pos, r_out, width, hub_r=0.16):\n            hw = width * 0.5\n            prof = [\n                (0.001, -hw), (hub_r, -hw), (hub_r * 1.1, -hw * 0.65),\n                (r_out * 0.72, -hw * 0.55), (r_out * 0.85, -hw * 0.92), (r_out, -hw * 0.92),\n                (r_out, hw * 0.92), (r_out * 0.85, hw * 0.92), (r_out * 0.72, hw * 0.55),\n                (hub_r * 1.1, hw * 0.65), (hub_r * 1.25, hw * 1.15), (0.001, hw * 1.15),\n            ]\n            bm_tmp = make_lathe_z_bm(prof, steps=24)\n            bmesh.ops.rotate(bm_tmp, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi * 0.5, 3, \"Y\"), verts=bm_tmp.verts)\n            bmesh.ops.translate(bm_tmp, vec=(0.0, y_pos, z_pos), verts=bm_tmp.verts)\n            m_tmp = bpy.data.meshes.new(\"_tmp_w\")\n            bm_tmp.to_mesh(m_tmp)\n            bm_tmp.free()\n            bm.from_mesh(m_tmp)\n            bpy.data.meshes.remove(m_tmp)\n\n        for wy in (-1.72, -0.86, 0.0, 0.86, 1.72):\n            add_wheel_to_bm(bm_wheels, wy, 0.46, 0.39, 0.94, 0.14)\n            # Axle bar\n            ax_v = bmesh.ops.create_cone(bm_wheels, cap_ends=True, cap_tris=False, segments=12, radius1=0.095, radius2=0.095, depth=1.36)[\"verts\"]\n            bmesh.ops.rotate(bm_wheels, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi * 0.5, 3, \"Y\"), verts=ax_v)\n            bmesh.ops.translate(bm_wheels, vec=(0.0, wy, 0.46), verts=ax_v)\n\n            # Helical coil spring curve\n            s_pts = []\n            for s in range(25):\n                ang = (s / 24.0) * math.pi * 2.0 * 4.0\n                s_pts.append((\n                    (0.58 if is_left else -0.58) + math.cos(ang) * 0.085,\n                    wy + math.sin(ang) * 0.085,\n                    0.52 + (s / 24.0) * 0.42,\n                ))\n            sp_obj = make_curve_obj(f\"{prefix}CoilSpring_{wy:.2f}\", s_pts, 0.025, col, chrome_mat, bevel_res=2)\n            sp_obj.parent = c_root\n\n        add_wheel_to_bm(bm_wheels, front_c[0], front_c[1], 0.41, 0.96, 0.18)\n        add_wheel_to_bm(bm_wheels, rear_c[0], rear_c[1], 0.43, 0.98, 0.20)\n        # 14 Sprocket drive teeth on Rear wheel (+Y)\n        for t in range(14):\n            a = (t / 14.0) * math.pi * 2.0\n            tv = bmesh.ops.create_cube(bm_wheels, size=1.0)[\"verts\"]\n            bmesh.ops.scale(bm_wheels, vec=(0.98, 0.085, 0.085), verts=tv)\n            bmesh.ops.rotate(bm_wheels, cent=(0, 0, 0), matrix=Matrix.Rotation(a, 3, \"X\"), verts=tv)\n            bmesh.ops.translate(bm_wheels, vec=(0.0, rear_c[0] + math.cos(a) * 0.45, rear_c[1] + math.sin(a) * 0.45), verts=tv)\n        # 3 Return rollers\n        for ry in (-1.40, 0.0, 1.40):\n            rv = bmesh.ops.create_cone(bm_wheels, cap_ends=True, cap_tris=False, segments=14, radius1=0.145, radius2=0.145, depth=0.96)[\"verts\"]\n            bmesh.ops.rotate(bm_wheels, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi * 0.5, 3, \"Y\"), verts=rv)\n            bmesh.ops.translate(bm_wheels, vec=(0.0, ry, 1.15), verts=rv)\n\n        wheels_obj = finalize_bmesh_object(f\"{prefix}SuspensionWheels\", bm_wheels, col, dark_steel_mat, smooth=True)\n        wheels_obj.parent = c_root\n\n        # 3. Main Armored Casemate Hull + BOOLEAN Slotted Skirts, Visor Alcove & Rear Louver Bay + BEVEL\n        hull_profile = [\n            (3.12, 0.88), (-2.65, 0.88), (-3.18, 1.18),\n            (-2.82, 1.88), (-1.70, 2.12), (2.15, 2.12), (3.18, 1.62),\n        ]\n        bm_hull = make_side_extrude_bm(hull_profile, 2.26, 0.0)\n        # Side mud-skirts joined into casemate for clean boolean slots\n        for sx in (-1.18, 1.18):\n            sv = bmesh.ops.create_cube(bm_hull, size=1.0)[\"verts\"]\n            bmesh.ops.scale(bm_hull, vec=(0.24, 5.75, 0.72), verts=sv)\n            bmesh.ops.translate(bm_hull, vec=(sx, 0.04, 1.06), verts=sv)\n        # Top deck plinth + turret ring\n        dv = bmesh.ops.create_cube(bm_hull, size=1.0)[\"verts\"]\n        bmesh.ops.scale(bm_hull, vec=(2.05, 3.65, 0.34), verts=dv)\n        bmesh.ops.translate(bm_hull, vec=(0.0, 0.15, 2.20), verts=dv)\n        collar_bm = make_lathe_z_bm([(0.01, 0), (0.95, 0), (0.90, 0.14), (0.78, 0.22), (0.01, 0.22)], steps=24)\n        bmesh.ops.translate(collar_bm, vec=(-side_sign * 0.15, 0.0, 2.34), verts=collar_bm.verts)\n        m_col = bpy.data.meshes.new(\"_tmp_col\")\n        collar_bm.to_mesh(m_col)\n        collar_bm.free()\n        bm_hull.from_mesh(m_col)\n        bpy.data.meshes.remove(m_col)\n\n        casemate_obj = finalize_bmesh_object(f\"{prefix}CrawlerCasemate\", bm_hull, col, armor_mat, bevel_w=0.0, uv_scale=0.28)\n        casemate_obj.parent = c_root\n\n        # Boolean Cutters: 1) Front driver visor alcove (-Y), 2) Rear radiator recess (+Y), 3) Side mud-chutes\n        cut_bm = bmesh.new()\n        # Visor alcove\n        vv = bmesh.ops.create_cube(cut_bm, size=1.0)[\"verts\"]\n        bmesh.ops.scale(cut_bm, vec=(1.08, 0.42, 0.26), verts=vv)\n        bmesh.ops.rotate(cut_bm, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(20.0), 3, \"X\"), verts=vv)\n        bmesh.ops.translate(cut_bm, vec=(0.0, -2.90, 1.72), verts=vv)\n        # Rear radiator recess\n        rv = bmesh.ops.create_cube(cut_bm, size=1.0)[\"verts\"]\n        bmesh.ops.scale(cut_bm, vec=(1.60, 0.35, 0.56), verts=rv)\n        bmesh.ops.translate(cut_bm, vec=(0.0, 3.10, 1.48), verts=rv)\n        # Side skirt mud chutes\n        for my in (-1.45, 0.0, 1.45):\n            mv = bmesh.ops.create_cube(cut_bm, size=1.0)[\"verts\"]\n            bmesh.ops.scale(cut_bm, vec=(2.75, 0.85, 0.32), verts=mv)\n            bmesh.ops.translate(cut_bm, vec=(0.0, my, 0.84), verts=mv)\n        cutter_obj = finalize_bmesh_object(f\"_Cutter_{prefix}\", cut_bm, col)\n        cutter_obj.parent = c_root\n        apply_boolean_cut(casemate_obj, cutter_obj, \"DIFFERENCE\")\n\n        # Add live Bevel modifier after Boolean cut for crisp hard-surface edges\n        bev_hull = casemate_obj.modifiers.new(name=\"HullBevel\", type=\"BEVEL\")\n        bev_hull.width = 0.032\n        bev_hull.segments = 2\n        bev_hull.limit_method = \"ANGLE\"\n        bev_hull.angle_limit = math.radians(32.0)\n\n        # 4. Front Siege Dozer Ram (-Y = Front, y_bl < -3.0)\n        plow_profile = [(0.0, 0.18), (-0.52, 0.14), (-0.82, 0.38), (-0.56, 1.06), (-0.12, 1.10), (0.18, 0.56)]\n        bm_plow = make_side_extrude_bm(plow_profile, 2.38, 0.0)\n        bmesh.ops.translate(bm_plow, vec=(0.0, -3.05, 0.0), verts=bm_plow.verts)\n        # 4 Chrome icebreaker teeth at leading edge (-Y)\n        for tx in (-0.84, -0.28, 0.28, 0.84):\n            tb = make_side_extrude_bm([(0, 0), (-0.36, 0.08), (-0.04, 0.32)], 0.16, tx)\n            bmesh.ops.translate(tb, vec=(0.0, -3.68, 0.14), verts=tb.verts)\n            mt = bpy.data.meshes.new(\"_tmp_t\")\n            tb.to_mesh(mt)\n            tb.free()\n            bm_plow.from_mesh(mt)\n            bpy.data.meshes.remove(mt)\n        # Hydraulic ram cylinders\n        for px in (-0.65, 0.65):\n            cv = bmesh.ops.create_cone(bm_plow, cap_ends=True, cap_tris=False, segments=12, radius1=0.11, radius2=0.11, depth=0.72)[\"verts\"]\n            bmesh.ops.rotate(bm_plow, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi * 0.5, 3, \"X\"), verts=cv)\n            bmesh.ops.translate(bm_plow, vec=(px, -2.96, 0.72), verts=cv)\n        dozer_obj = finalize_bmesh_object(f\"{prefix}SiegeDozerRam\", bm_plow, col, gantry_mat, bevel_w=0.025, bevel_seg=2)\n        dozer_obj.parent = c_root\n\n        # 5. Rear Exhaust Stacks (+Y = Rear, y_bl > +2.8) + Perforated Heat Shields + Whip Antenna\n        bm_exh = make_box_bm(1.75, 0.72, 0.66, (0.0, 2.92, 1.65))\n        exh_box = finalize_bmesh_object(f\"{prefix}RearExhaust\", bm_exh, col, dark_steel_mat, bevel_w=0.03)\n        exh_box.parent = c_root\n        for sx in (-0.58, 0.58):\n            ex_pts = [\n                (sx, 2.95, 1.55),\n                (sx, 3.28, 2.25),\n                (sx + side_sign * 0.12, 3.46, 3.05),\n                (sx + side_sign * 0.22, 3.72, 3.42),\n            ]\n            st_obj = make_curve_obj(f\"{prefix}ExhaustPipe_{sx:.2f}\", ex_pts, 0.11, col, dark_steel_mat)\n            st_obj.parent = c_root\n            # Perforated SOLIDIFY heat shield collar\n            bm_sh = bmesh.new()\n            bmesh.ops.create_cone(bm_sh, cap_ends=False, cap_tris=False, segments=14, radius1=0.145, radius2=0.145, depth=0.82)\n            bmesh.ops.rotate(bm_sh, cent=(0, 0, 0), matrix=Matrix.Rotation(0.32, 3, \"X\"), verts=bm_sh.verts)\n            bmesh.ops.translate(bm_sh, vec=(sx + side_sign * 0.05, 3.36, 2.55), verts=bm_sh.verts)\n            sh_obj = finalize_bmesh_object(f\"{prefix}ExhaustShield_{sx:.2f}\", bm_sh, col, gantry_mat, smooth=True)\n            sol = sh_obj.modifiers.new(name=\"Solidify\", type=\"SOLIDIFY\")\n            sol.thickness = 0.025\n            sh_obj.parent = c_root\n\n        # Whip Antenna\n        whip_pts = [\n            (side_sign * 0.72, 2.25, 2.24),\n            (side_sign * 0.78, 2.42, 3.25),\n            (side_sign * 0.88, 2.72, 4.35),\n            (side_sign * 1.02, 3.12, 5.15),\n        ]\n        whip_obj = make_curve_obj(f\"{prefix}WhipAntenna\", whip_pts, 0.025, col, chrome_mat)\n        whip_obj.parent = c_root\n\n        # 6. Visors & Caged Searchlights (-Y = Front)\n        bm_v = make_box_bm(0.84, 0.12, 0.09)\n        bmesh.ops.rotate(bm_v, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(20.0), 3, \"X\"), verts=bm_v.verts)\n        bmesh.ops.translate(bm_v, vec=(0.0, -2.90, 1.72), verts=bm_v.verts)\n        visor_obj = finalize_bmesh_object(f\"{prefix}VisorGlow\", bm_v, col, visor_emissive_mat)\n        visor_obj.parent = c_root\n\n        bm_hl_case = bmesh.new()\n        bm_hl_lens = bmesh.new()\n        lamp_prof = [(0.01, -0.18), (0.18, -0.18), (0.24, 0.0), (0.26, 0.16), (0.22, 0.16), (0.18, 0.05), (0.01, 0.05)]\n        for lx in (-0.78, 0.78):\n            lbm = make_lathe_z_bm(lamp_prof, steps=18)\n            bmesh.ops.rotate(lbm, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi * 0.5, 3, \"X\"), verts=lbm.verts)\n            bmesh.ops.translate(lbm, vec=(lx, -2.92, 1.56), verts=lbm.verts)\n            ml = bpy.data.meshes.new(\"_tmp_l\")\n            lbm.to_mesh(ml)\n            lbm.free()\n            bm_hl_case.from_mesh(ml)\n            bpy.data.meshes.remove(ml)\n\n            lens_v = bmesh.ops.create_cone(bm_hl_lens, cap_ends=True, cap_tris=False, segments=16, radius1=0.195, radius2=0.195, depth=0.06)[\"verts\"]\n            bmesh.ops.rotate(bm_hl_lens, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi * 0.5, 3, \"X\"), verts=lens_v)\n            bmesh.ops.translate(bm_hl_lens, vec=(lx, -3.04, 1.56), verts=lens_v)\n\n        hl_case_obj = finalize_bmesh_object(f\"{prefix}SearchlightHousings\", bm_hl_case, col, dark_steel_mat, smooth=True)\n        hl_lens_obj = finalize_bmesh_object(f\"{prefix}SearchlightLenses\", bm_hl_lens, col, headlight_mat, smooth=True)\n        hl_case_obj.parent = c_root\n        hl_lens_obj.parent = c_root\n\n        # 7. Gantry Pillar with BOOLEAN Gothic Lancet Cutout + Gussets + Power Conduits\n        pillar_x = -side_sign * 0.15\n        p_pivot = make_empty(f\"{prefix}GantryPillarPivot\", (pillar_x, 0.0, 2.34), col, c_root)\n\n        bm_pil = make_box_bm(1.36, 1.38, 3.65, (0.0, 0.0, 1.91))\n        for fy in (-0.70, 0.70):\n            fv = bmesh.ops.create_cube(bm_pil, size=1.0)[\"verts\"]\n            bmesh.ops.scale(bm_pil, vec=(1.48, 0.18, 3.45), verts=fv)\n            bmesh.ops.translate(bm_pil, vec=(0.0, fy, 1.91), verts=fv)\n        # Fore & Aft Gussets\n        gf = make_side_extrude_bm([(0, 0), (-1.22, 0), (-0.18, 1.55), (0, 1.55)], 0.34, 0.0)\n        bmesh.ops.translate(gf, vec=(0.0, -0.65, 0.0), verts=gf.verts)\n        gr = make_side_extrude_bm([(0, 0), (1.22, 0), (0.18, 1.55), (0, 1.55)], 0.34, 0.0)\n        bmesh.ops.translate(gr, vec=(0.0, 0.65, 0.0), verts=gr.verts)\n        for gbm in (gf, gr):\n            mg = bpy.data.meshes.new(\"_tmp_g\")\n            gbm.to_mesh(mg)\n            gbm.free()\n            bm_pil.from_mesh(mg)\n            bpy.data.meshes.remove(mg)\n        # Gothic knee brace\n        kp = [(0, 0), (0, 1.45), (-1.65, 1.45), (-1.65, 1.15), (-0.45, 0.25)] if is_left else [(0, 0), (0, 1.45), (1.65, 1.45), (1.65, 1.15), (0.45, 0.25)]\n        kbm = make_front_extrude_bm(kp, 0.72, 0.0)\n        bmesh.ops.translate(kbm, vec=(-side_sign * 0.55, 0.0, 2.34), verts=kbm.verts)\n        mk = bpy.data.meshes.new(\"_tmp_k\")\n        kbm.to_mesh(mk)\n        kbm.free()\n        bm_pil.from_mesh(mk)\n        bpy.data.meshes.remove(mk)\n\n        pillar_obj = finalize_bmesh_object(f\"{prefix}GantryPillar\", bm_pil, col, gantry_mat, bevel_w=0.0)\n        pillar_obj.parent = p_pivot\n\n        # Boolean lancet lightening slot through center web of pillar\n        bm_lancet = make_box_bm(2.2, 0.48, 1.75, (0.0, 0.0, 2.25))\n        lancet_cutter = finalize_bmesh_object(f\"_LancetCut_{prefix}\", bm_lancet, col)\n        lancet_cutter.parent = p_pivot\n        apply_boolean_cut(pillar_obj, lancet_cutter, \"DIFFERENCE\")\n\n        bev_pil = pillar_obj.modifiers.new(name=\"PillarBevel\", type=\"BEVEL\")\n        bev_pil.width = 0.028\n        bev_pil.segments = 2\n        bev_pil.limit_method = \"ANGLE\"\n\n        # Power Conduits climbing pillar\n        for idx, cy_off in enumerate((-0.42, 0.42)):\n            c_pts = [\n                (side_sign * 0.52, cy_off, -0.05),\n                (side_sign * 0.85, cy_off * 1.2, 0.85),\n                (side_sign * 0.78, cy_off * 0.9, 2.25),\n                (side_sign * 0.50, cy_off * 0.6, 3.55),\n            ]\n            c_obj = make_curve_obj(\n                f\"{prefix}Conduit_{idx}\",\n                c_pts,\n                0.060 if idx == 0 else 0.046,\n                col,\n                dark_steel_mat if idx == 0 else hazard_yellow_mat,\n            )\n            c_obj.parent = p_pivot\n\n        return c_root\n\n    left_crawler_root = build_crawler(1)\n    right_crawler_root = build_crawler(-1)\n\n    # --- Overhead Gantry Archway + Winch Hoist + 180Hz Suppression Horns ---\n    gantry_root = make_empty(\"OverheadGantryRoot\", (0.0, 0.0, 0.0), col_gantry, boss_root)\n\n    bm_bridge = make_box_bm(12.2, 1.72, 1.08, (0.0, 0.0, 6.45))\n    for z_cap, sx, sy, sz in ((7.05, 12.5, 1.92, 0.22), (5.88, 11.4, 1.88, 0.20)):\n        cv = bmesh.ops.create_cube(bm_bridge, size=1.0)[\"verts\"]\n        bmesh.ops.scale(bm_bridge, vec=(sx, sy, sz), verts=cv)\n        bmesh.ops.translate(bm_bridge, vec=(0.0, 0.0, z_cap), verts=cv)\n    bridge_obj = finalize_bmesh_object(\"OverheadCrossbeam\", bm_bridge, col_gantry, gantry_mat, bevel_w=0.04, bevel_seg=2)\n    bridge_obj.parent = gantry_root\n\n    # Hazard yellow fascia plates & rivets\n    bm_haz = bmesh.new()\n    for hy in (-0.92, 0.92):\n        for hx in (-3.2, 3.2):\n            hv = bmesh.ops.create_cube(bm_haz, size=1.0)[\"verts\"]\n            bmesh.ops.scale(bm_haz, vec=(1.45, 0.08, 0.36), verts=hv)\n            bmesh.ops.translate(bm_haz, vec=(hx, hy, 6.45), verts=hv)\n    haz_obj = finalize_bmesh_object(\"CrossbeamHazardPlates\", bm_haz, col_gantry, hazard_yellow_mat, bevel_w=0.015)\n    haz_obj.parent = gantry_root\n\n    # Winch Hoist Drums & Trunnion Bar\n    bm_hoist = bmesh.new()\n    drum_prof = [\n        (0.001, -0.45), (0.46, -0.45), (0.46, -0.34), (0.32, -0.32),\n        (0.32, 0.32), (0.46, 0.34), (0.46, 0.45), (0.001, 0.45),\n    ]\n    for dx in (-1.28, 1.28):\n        dbm = make_lathe_z_bm(drum_prof, steps=24)\n        bmesh.ops.rotate(dbm, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi * 0.5, 3, \"Y\"), verts=dbm.verts)\n        bmesh.ops.translate(dbm, vec=(dx, 0.0, 5.42), verts=dbm.verts)\n        md = bpy.data.meshes.new(\"_tmp_d\")\n        dbm.to_mesh(md)\n        dbm.free()\n        bm_hoist.from_mesh(md)\n        bpy.data.meshes.remove(md)\n    trun_v = bmesh.ops.create_cone(bm_hoist, cap_ends=True, cap_tris=False, segments=16, radius1=0.14, radius2=0.14, depth=3.9)[\"verts\"]\n    bmesh.ops.rotate(bm_hoist, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi * 0.5, 3, \"Y\"), verts=trun_v)\n    bmesh.ops.translate(bm_hoist, vec=(0.0, 0.0, 5.42), verts=trun_v)\n    hoist_obj = finalize_bmesh_object(\"WinchHoistAssembly\", bm_hoist, col_gantry, dark_steel_mat, smooth=True)\n    hoist_obj.parent = gantry_root\n\n    # 4 Flared 180Hz Acoustic Suppression Horns facing -Y (Front) + Central Tuning Spire\n    bm_horns = bmesh.new()\n    bm_hdrivers = bmesh.new()\n    horn_prof = [\n        (0.001, 0.0), (0.16, 0.0), (0.14, 0.45), (0.24, 0.85), (0.46, 1.15),\n        (0.42, 1.18), (0.20, 0.85), (0.08, 0.45), (0.001, 0.45),\n    ]\n    for hx in (-2.6, -1.35, 1.35, 2.6):\n        hbm = make_lathe_z_bm(horn_prof, steps=28)\n        # Rotate +Z lathe axis to point toward -Y (Front): rotateX(+90 deg) maps +Z -> -Y!\n        bmesh.ops.rotate(hbm, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi * 0.5, 3, \"X\"), verts=hbm.verts)\n        bmesh.ops.rotate(hbm, cent=(0, 0, 0), matrix=Matrix.Rotation(hx * 0.06, 3, \"Z\"), verts=hbm.verts)\n        bmesh.ops.translate(hbm, vec=(hx, 0.35, 7.36), verts=hbm.verts)\n        mh = bpy.data.meshes.new(\"_tmp_h\")\n        hbm.to_mesh(mh)\n        hbm.free()\n        bm_horns.from_mesh(mh)\n        bpy.data.meshes.remove(mh)\n\n        dv_p = bmesh.ops.create_cone(bm_hdrivers, cap_ends=True, cap_tris=False, segments=16, radius1=0.13, radius2=0.13, depth=0.08)[\"verts\"]\n        bmesh.ops.rotate(bm_hdrivers, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi * 0.5, 3, \"X\"), verts=dv_p)\n        bmesh.ops.translate(bm_hdrivers, vec=(0.0, -0.48, 0.0), verts=dv_p)\n        bmesh.ops.rotate(bm_hdrivers, cent=(0, 0, 0), matrix=Matrix.Rotation(hx * 0.06, 3, \"Z\"), verts=dv_p)\n        bmesh.ops.translate(bm_hdrivers, vec=(hx, 0.35, 7.36), verts=dv_p)\n\n    # Central Tuning Spire base & fork prongs\n    sp_base = bmesh.ops.create_cone(bm_horns, cap_ends=True, cap_tris=False, segments=8, radius1=0.68, radius2=0.45, depth=0.55)[\"verts\"]\n    bmesh.ops.translate(bm_horns, vec=(0.0, 0.0, 7.35), verts=sp_base)\n    for fx in (-0.24, 0.24):\n        fv = bmesh.ops.create_cube(bm_horns, size=1.0)[\"verts\"]\n        bmesh.ops.scale(bm_horns, vec=(0.14, 0.18, 1.15), verts=fv)\n        bmesh.ops.translate(bm_horns, vec=(fx, 0.0, 8.05), verts=fv)\n\n    horns_obj = finalize_bmesh_object(\"AcousticHornsAssembly\", bm_horns, col_gantry, gantry_mat, smooth=True)\n    hdrivers_obj = finalize_bmesh_object(\"HornPiezoDrivers\", bm_hdrivers, col_gantry, horn_driver_mat, smooth=True)\n    horns_obj.parent = gantry_root\n    hdrivers_obj.parent = gantry_root\n\n    bm_orb = bmesh.new()\n    bmesh.ops.create_icosphere(bm_orb, subdivisions=1, radius=0.22)\n    bmesh.ops.translate(bm_orb, vec=(0.0, 0.0, 8.22), verts=bm_orb.verts)\n    orb_obj = finalize_bmesh_object(\"SpireTuningOrb\", bm_orb, col_gantry, visor_emissive_mat)\n    orb_obj.parent = gantry_root\n\n    # --- 100-Ton Church Bell Rig & Forged Clapper ---\n    bell_rig = make_empty(\"ChurchBellRig\", (0.0, 0.0, 5.42), col_bell, boss_root)\n    bell_body_pivot = make_empty(\"ChurchBellBodyPivot\", (0.0, 0.0, -2.05), col_bell, bell_rig)\n\n    bell_prof = [\n        (0.001, 0.18), (0.68, 0.16), (0.84, -0.10), (0.88, -0.55),\n        (0.95, -0.95), (1.06, -1.42), (1.24, -1.88), (1.48, -2.26),\n        (1.52, -2.42), (1.42, -2.48), (1.28, -2.35), (1.12, -1.96),\n        (0.88, -1.42), (0.75, -0.80), (0.64, -0.15), (0.001, -0.05),\n    ]\n    bm_bell = make_lathe_z_bm(bell_prof, steps=64)\n    bell_obj = finalize_bmesh_object(\"ChurchBellBody\", bm_bell, col_bell, bell_mat, smooth=True, uv_scale=0.35)\n    bell_obj.parent = bell_body_pivot\n\n    # Cast-iron headstock yoke & canon loops & waist sound-bow ribs\n    bm_yoke = make_box_bm(2.85, 0.72, 0.38, (0.0, 0.0, 0.34))\n    for rx, r_rad, t_rad, rz in ((0, 0.87, 0.045, -0.25), (0, 1.05, 0.040, -1.35), (0, 1.37, 0.055, -2.08)):\n        # Create torus ring via bmesh spin\n        ring_p = [(r_rad + math.cos(a) * t_rad, rz + math.sin(a) * t_rad) for a in [i * math.pi * 2 / 12 for i in range(13)]]\n        rbm = make_lathe_z_bm(ring_p, steps=48)\n        mr = bpy.data.meshes.new(\"_tmp_r\")\n        rbm.to_mesh(mr)\n        rbm.free()\n        bm_yoke.from_mesh(mr)\n        bpy.data.meshes.remove(mr)\n    for cx in (-1.25, 1.25):\n        l_p = [(0.19 + math.cos(a) * 0.065, math.sin(a) * 0.065) for a in [i * math.pi * 2 / 12 for i in range(13)]]\n        lbm = make_lathe_z_bm(l_p, steps=20)\n        bmesh.ops.rotate(lbm, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi * 0.5, 3, \"X\"), verts=lbm.verts)\n        bmesh.ops.translate(lbm, vec=(cx, 0.0, 0.56), verts=lbm.verts)\n        ml = bpy.data.meshes.new(\"_tmp_lg\")\n        lbm.to_mesh(ml)\n        lbm.free()\n        bm_yoke.from_mesh(ml)\n        bpy.data.meshes.remove(ml)\n    yoke_obj = finalize_bmesh_object(\"ChurchBellYoke\", bm_yoke, col_bell, dark_steel_mat, bevel_w=0.02)\n    yoke_obj.parent = bell_body_pivot\n\n    # Embossed Cross Emblems on front (-Y) and rear (+Y) waist\n    cross_poly = [\n        (-0.14, -0.45), (0.14, -0.45), (0.14, 0.05), (0.36, 0.05),\n        (0.36, 0.25), (0.14, 0.25), (0.14, 0.48), (-0.14, 0.48),\n        (-0.14, 0.25), (-0.36, 0.25), (-0.36, 0.05), (-0.14, 0.05),\n    ]\n    bm_cross = bmesh.new()\n    for y_sign in (-1, 1):\n        cbm = make_front_extrude_bm(cross_poly, 0.09, 0.0)\n        bmesh.ops.rotate(cbm, cent=(0, 0, 0), matrix=Matrix.Rotation(y_sign * 0.22, 3, \"X\"), verts=cbm.verts)\n        bmesh.ops.translate(cbm, vec=(0.0, y_sign * 0.99, -1.05), verts=cbm.verts)\n        mc = bpy.data.meshes.new(\"_tmp_c\")\n        cbm.to_mesh(mc)\n        cbm.free()\n        bm_cross.from_mesh(mc)\n        bpy.data.meshes.remove(mc)\n    cross_obj = finalize_bmesh_object(\"BellCrossEmblems\", bm_cross, col_bell, hazard_yellow_mat, bevel_w=0.015)\n    cross_obj.parent = bell_body_pivot\n\n    # Internal Forged Bell Clapper\n    clapper_prof = [(0.001, 0), (0.09, 0), (0.075, -1.65), (0.28, -1.92), (0.32, -2.14), (0.18, -2.36), (0.001, -2.42)]\n    bm_clap = make_lathe_z_bm(clapper_prof, steps=24)\n    clap_obj = finalize_bmesh_object(\"BellClapper\", bm_clap, col_bell, chrome_mat, smooth=True)\n    clap_obj.location = (0.0, 0.0, -0.15)\n    clap_obj.parent = bell_body_pivot\n\n    # --- 28 Twin Suspension Chain Links (14 per side) ---\n    chains_root = make_empty(\"ChainsRoot\", (0.0, 0.0, 0.0), col_bell, boss_root)\n    link_prof = [(0.135 + math.cos(a) * 0.044, math.sin(a) * 0.044) for a in [i * math.pi * 2 / 12 for i in range(13)]]\n    bm_link_base = make_lathe_z_bm(link_prof, steps=20)\n    bmesh.ops.rotate(bm_link_base, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi * 0.5, 3, \"X\"), verts=bm_link_base.verts)\n    bmesh.ops.recalc_face_normals(bm_link_base, faces=bm_link_base.faces)\n    link_mesh = bpy.data.meshes.new(\"ChainLink_SharedMesh\")\n    bm_link_base.to_mesh(link_mesh)\n    bm_link_base.free()\n    for p in link_mesh.polygons:\n        p.use_smooth = True\n    link_mesh.materials.append(chain_mat)\n\n    chain_links = {\"L\": [], \"R\": []}\n    for side_key, sx in ((\"L\", 1.25), (\"R\", -1.25)):\n        top_z, bot_z = 5.38, 3.93\n        for i in range(14):\n            u = (i + 0.5) / 14.0\n            lobj = bpy.data.objects.new(f\"ChainLink_{side_key}_{i}\", link_mesh)\n            lobj.location = (sx, 0.0, top_z + (bot_z - top_z) * u)\n            lobj.rotation_euler = (0.0, 0.0, (i % 2) * (math.pi * 0.5))\n            link_obj(lobj, col_bell)\n            lobj.parent = chains_root\n            chain_links[side_key].append(lobj)\n\n    # --- Detachable Cryo Pod (+X Left) & Turbine Pod (-X Right) ---\n    # 1. Cryo Pod at (+6.42, +0.35, 1.98)\n    cryo_pod = make_empty(\"DetachableCryoPod\", (TRACK_OFFSET_X + 1.62, 0.35, 1.98), col_pods, boss_root)\n    bm_cbr = make_box_bm(0.95, 2.25, 0.34, (-0.32, 0.0, -0.18))\n    cbr_obj = finalize_bmesh_object(\"CryoClampBracket\", bm_cbr, col_pods, hazard_yellow_mat, bevel_w=0.02)\n    cbr_obj.parent = cryo_pod\n\n    bm_ccr = make_box_bm(1.12, 2.48, 0.42, (0.12, 0.0, 0.02))\n    for vy in (-0.58, 0.58):\n        cv = bmesh.ops.create_cone(bm_ccr, cap_ends=True, cap_tris=False, segments=20, radius1=0.51, radius2=0.49, depth=0.16)[\"verts\"]\n        bmesh.ops.translate(bm_ccr, vec=(0.18, vy, 0.28), verts=cv)\n    ccr_obj = finalize_bmesh_object(\"CryoCradle\", bm_ccr, col_pods, dark_steel_mat, bevel_w=0.02)\n    ccr_obj.parent = cryo_pod\n\n    vat_prof = [(0.001, 0), (0.42, 0), (0.45, 0.14), (0.45, 1.02), (0.38, 1.20), (0.20, 1.32), (0.001, 1.35)]\n    bm_vats = bmesh.new()\n    bm_frost = make_box_bm(0.56, 1.48, 0.18, (0.18, 0.0, 1.62))\n    for vy in (-0.58, 0.58):\n        vbm = make_lathe_z_bm(vat_prof, steps=28)\n        bmesh.ops.translate(vbm, vec=(0.18, vy, 0.22), verts=vbm.verts)\n        mv = bpy.data.meshes.new(\"_tmp_v\")\n        vbm.to_mesh(mv)\n        vbm.free()\n        bm_vats.from_mesh(mv)\n        bpy.data.meshes.remove(mv)\n\n        fv = bmesh.ops.create_cone(bm_frost, cap_ends=True, cap_tris=False, segments=18, radius1=0.42, radius2=0.36, depth=0.18)[\"verts\"]\n        bmesh.ops.translate(bm_frost, vec=(0.18, vy, 1.48), verts=fv)\n\n    vats_obj = finalize_bmesh_object(\"CryoDewarVats\", bm_vats, col_pods, cryo_vat_mat, smooth=True)\n    frost_obj = finalize_bmesh_object(\"CryoFrostManifold\", bm_frost, col_pods, cryo_frost_mat, bevel_w=0.02)\n    vats_obj.parent = cryo_pod\n    frost_obj.parent = cryo_pod\n    cpipe_obj = make_curve_obj(\"CryoCoolantPipe\", [(0.18, 0, 1.56), (-0.22, 0, 1.25), (-0.48, 0, 0.25)], 0.065, col_pods, chrome_mat)\n    cpipe_obj.parent = cryo_pod\n\n    # 2. Turbine Pod at (-6.42, +0.35, 1.98)\n    turbine_pod = make_empty(\"DetachableTurbinePod\", (-TRACK_OFFSET_X - 1.62, 0.35, 1.98), col_pods, boss_root)\n    bm_tbr = make_box_bm(0.95, 2.25, 0.34, (0.32, 0.0, -0.18))\n    tbr_obj = finalize_bmesh_object(\"TurbineClampBracket\", bm_tbr, col_pods, hazard_yellow_mat, bevel_w=0.02)\n    tbr_obj.parent = turbine_pod\n\n    bm_tcr = make_box_bm(1.12, 2.48, 0.42, (-0.12, 0.0, 0.02))\n    tcr_obj = finalize_bmesh_object(\"TurbineCradle\", bm_tcr, col_pods, dark_steel_mat, bevel_w=0.02)\n    tcr_obj.parent = turbine_pod\n\n    nac_prof = [(0.30, -1.25), (0.38, -0.95), (0.46, -0.45), (0.48, 0.55), (0.42, 1.05), (0.33, 1.18), (0.28, 1.12), (0.24, 0.65)]\n    bm_nacs = bmesh.new()\n    bm_burners = bmesh.new()\n    for idx, tx_off in enumerate((-0.38, 0.44)):\n        tz = 0.62 if idx == 0 else 0.72\n        nx = -0.18 + tx_off * 0.45\n        nbm = make_lathe_z_bm(nac_prof, steps=28)\n        # Orient +Z (intake end 1.18) to -Y (Front) -> rotateX(+90 deg)\n        bmesh.ops.rotate(nbm, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi * 0.5, 3, \"X\"), verts=nbm.verts)\n        bmesh.ops.translate(nbm, vec=(nx, 0.0, tz), verts=nbm.verts)\n        mn = bpy.data.meshes.new(\"_tmp_n\")\n        nbm.to_mesh(mn)\n        nbm.free()\n        bm_nacs.from_mesh(mn)\n        bpy.data.meshes.remove(mn)\n\n        # Afterburner core at rear (+Y = +1.24)\n        bv = bmesh.ops.create_cone(bm_burners, cap_ends=True, cap_tris=False, segments=16, radius1=0.22, radius2=0.14, depth=0.36)[\"verts\"]\n        bmesh.ops.rotate(bm_burners, cent=(0, 0, 0), matrix=Matrix.Rotation(-math.pi * 0.5, 3, \"X\"), verts=bv)\n        bmesh.ops.translate(bm_burners, vec=(nx, 1.24, tz), verts=bv)\n\n        # Rotatable 10-blade Compressor Fan at front intake (-Y = -0.92)\n        bm_fan = bmesh.new()\n        hv = bmesh.ops.create_cone(bm_fan, cap_ends=True, cap_tris=False, segments=12, radius1=0.11, radius2=0.01, depth=0.28)[\"verts\"]\n        bmesh.ops.rotate(bm_fan, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi * 0.5, 3, \"X\"), verts=hv)\n        for b in range(10):\n            ang = (b / 10.0) * math.pi * 2.0\n            blv = bmesh.ops.create_cube(bm_fan, size=1.0)[\"verts\"]\n            bmesh.ops.scale(bm_fan, vec=(0.24, 0.02, 0.048), verts=blv)\n            bmesh.ops.rotate(bm_fan, cent=(0, 0, 0), matrix=Matrix.Rotation(0.35, 3, \"X\"), verts=blv)\n            bmesh.ops.translate(bm_fan, vec=(0.15, 0.04, 0.0), verts=blv)\n            bmesh.ops.rotate(bm_fan, cent=(0, 0, 0), matrix=Matrix.Rotation(ang, 3, \"Y\"), verts=blv)\n        fan_obj = finalize_bmesh_object(f\"TurbineFan_{idx}\", bm_fan, col_pods, chrome_mat)\n        fan_obj.location = (nx, -0.92, tz)\n        fan_obj.parent = turbine_pod\n\n    nacs_obj = finalize_bmesh_object(\"TurbineNacelles\", bm_nacs, col_pods, turbine_shell_mat, smooth=True)\n    burners_obj = finalize_bmesh_object(\"TurbineBurners\", bm_burners, col_pods, turbine_glow_mat, smooth=True)\n    nacs_obj.parent = turbine_pod\n    burners_obj.parent = turbine_pod\n\n    # --- Battle FX Objects (Breach Cracks, Punish Salt Thorns, Shatter Smoke/Embers) ---\n    # 1. LeftBreachCracks\n    bm_cracks = bmesh.new()\n    for sz, loc, rot in (\n        ((0.14, 1.85, 0.16), (1.26, -0.35, 1.38), (-0.28, 0.12, -0.04)),\n        ((1.45, 0.16, 0.14), (0.18, -1.85, 2.05), (0.0, 0.0, -0.36)),\n        ((0.14, 0.18, 0.85), (-1.18, -0.85, 1.42), (-0.45, 0.0, 0.0)),\n    ):\n        cv = bmesh.ops.create_cube(bm_cracks, size=1.0)[\"verts\"]\n        bmesh.ops.scale(bm_cracks, vec=sz, verts=cv)\n        bmesh.ops.rotate(bm_cracks, cent=(0, 0, 0), matrix=Euler(rot, \"XYZ\").to_matrix(), verts=cv)\n        bmesh.ops.translate(bm_cracks, vec=loc, verts=cv)\n    cracks_obj = finalize_bmesh_object(\"LeftBreachCracks\", bm_cracks, col_fx, breach_crack_mat)\n    cracks_obj.parent = left_crawler_root\n\n    # 2. PunishSaltThornsFX\n    punish_fx_root = make_empty(\"PunishSaltThornsFX\", (0.0, 0.0, 0.0), col_fx, boss_root)\n    bm_thorns = bmesh.new()\n    salt_spots = [\n        (-1.75, -2.85, 1.45, 0.34, -0.18, -0.24),\n        (1.85, -2.55, 1.25, 0.30, 0.16, 0.26),\n        (0.25, -3.45, 1.75, 0.38, -0.24, 0.12),\n        (-0.95, -1.15, 0.95, 0.26, 0.22, -0.15),\n        (1.15, -0.95, 1.10, 0.28, -0.15, 0.20),\n    ]\n    for sx, sy, sh, sr, rx, ry in salt_spots:\n        tv = bmesh.ops.create_cone(bm_thorns, cap_ends=True, cap_tris=False, segments=6, radius1=sr, radius2=0.03, depth=sh)[\"verts\"]\n        bmesh.ops.rotate(bm_thorns, cent=(0, 0, 0), matrix=Euler((rx, ry, 0.4), \"XYZ\").to_matrix(), verts=tv)\n        bmesh.ops.translate(bm_thorns, vec=(sx, sy, sh * 0.58), verts=tv)\n    thorns_obj = finalize_bmesh_object(\"SaltThornCrystals\", bm_thorns, col_fx, salt_thorn_mat, bevel_w=0.015)\n    thorns_obj.parent = punish_fx_root\n\n    ring_p = [(1.80 + math.cos(a) * 0.25, 0.02 + math.sin(a) * 0.015) for a in [i * math.pi * 2 / 8 for i in range(9)]]\n    bm_sring = make_lathe_z_bm(ring_p, steps=48)\n    sring_obj = finalize_bmesh_object(\"PunishSlamRing\", bm_sring, col_fx, slam_ring_mat, smooth=True)\n    sring_obj.location = (0.0, -1.85, 0.02)\n    sring_obj.parent = punish_fx_root\n\n    # 3. ShatterSmokeEmbersFX\n    shatter_fx_root = make_empty(\"ShatterSmokeEmbersFX\", (0.0, 0.0, 0.0), col_fx, boss_root)\n    for i in range(8):\n        bm_sm = bmesh.new()\n        bmesh.ops.create_icosphere(bm_sm, subdivisions=1, radius=0.40)\n        so = finalize_bmesh_object(f\"SmokePuff_{i}\", bm_sm, col_fx, smoke_mat, smooth=True)\n        so.location = (TRACK_OFFSET_X + 0.15, 0.35, 2.2)\n        so.parent = shatter_fx_root\n    for i in range(12):\n        bm_em = bmesh.new()\n        bmesh.ops.create_icosphere(bm_em, subdivisions=0, radius=0.10)\n        eo = finalize_bmesh_object(f\"EmberSpark_{i}\", bm_em, col_fx, ember_mat)\n        eo.location = (TRACK_OFFSET_X + 0.15, 0.35, 2.2)\n        eo.parent = shatter_fx_root\n\n    return {\n        \"boss_root\": boss_root,\n        \"left_crawler_root\": left_crawler_root,\n        \"gantry_root\": gantry_root,\n        \"bell_rig\": bell_rig,\n        \"bell_body_pivot\": bell_body_pivot,\n        \"clap_obj\": clap_obj,\n        \"chain_links\": chain_links,\n        \"chain_mat\": chain_mat,\n        \"cracks_obj\": cracks_obj,\n        \"punish_fx_root\": punish_fx_root,\n        \"shatter_fx_root\": shatter_fx_root,\n        \"col_studio\": col_studio,\n    }\n\n\n# ---------------------------------------------------------------------------\n# 6. Bounds Verification, .GLB Export, Cycles Studio Rig & Renders, .BLEND Save\n# ---------------------------------------------------------------------------\ndef measure_boss_z_bounds(boss_root):\n    depsgraph = bpy.context.evaluated_depsgraph_get()\n    min_z = float(\"inf\")\n    max_z = float(\"-inf\")\n    count = 0\n    for obj in bpy.data.objects:\n        if obj.type != \"MESH\":\n            continue\n        p = obj\n        in_boss = False\n        while p is not None:\n            if p == boss_root:\n                in_boss = True\n                break\n            p = p.parent\n        if not in_boss:\n            continue\n        count += 1\n        eval_obj = obj.evaluated_get(depsgraph)\n        for v in eval_obj.bound_box:\n            wz = (eval_obj.matrix_world @ Vector(v)).z\n            min_z = min(min_z, wz)\n            max_z = max(max_z, wz)\n    return min_z, max_z, count\n\n\ndef select_hierarchy(root_obj):\n    bpy.ops.object.select_all(action=\"DESELECT\")\n    for obj in bpy.data.objects:\n        p = obj\n        while p is not None:\n            if p == root_obj:\n                obj.select_set(True)\n                break\n            p = p.parent\n\n\ndef setup_studio_and_cycles(rig):\n    col_st = rig[\"col_studio\"]\n    scene = bpy.context.scene\n\n    # World dark obsidian studio backdrop\n    world = bpy.data.worlds.new(\"StudioWorld\")\n    scene.world = world\n    world.use_nodes = True\n    bg = world.node_tree.nodes.get(\"Background\")\n    bg.inputs[\"Color\"].default_value = (0.015, 0.018, 0.032, 1.0)\n    bg.inputs[\"Strength\"].default_value = 0.8\n\n    # Matte circular obsidian-salt studio disk at z = 0.000\n    bm_fl = bmesh.new()\n    bmesh.ops.create_cone(bm_fl, cap_ends=True, cap_tris=False, segments=72, radius1=42.0, radius2=42.0, depth=0.10)\n    bmesh.ops.translate(bm_fl, vec=(0.0, 0.0, -0.05), verts=bm_fl.verts)\n    floor_mat = make_solid_mat(\"StudioFloorMat\", (0.045, 0.052, 0.075), metallic=0.22, roughness=0.78)\n    finalize_bmesh_object(\"StudioFloor\", bm_fl, col_st, floor_mat, smooth=True)\n\n    # 3-Point Studio Area Lights\n    def add_area(name, loc, target_loc, energy, size, color):\n        ldata = bpy.data.lights.new(name=name, type=\"AREA\")\n        ldata.energy = energy\n        ldata.size = size\n        ldata.color = color\n        lobj = bpy.data.objects.new(name, ldata)\n        lobj.location = loc\n        direction = Vector(target_loc) - Vector(loc)\n        lobj.rotation_euler = direction.to_track_quat(\"-Z\", \"Y\").to_euler()\n        link_obj(lobj, col_st)\n        return lobj\n\n    target = (0.0, 0.0, 3.1)\n    add_area(\"KeyLight\", (11.0, -12.0, 15.5), target, 4200.0, 7.0, (1.0, 0.95, 0.88))\n    add_area(\"FillLight\", (-13.0, -10.0, 8.5), target, 1800.0, 9.0, (0.65, 0.82, 1.0))\n    add_area(\"RimViolet\", (-4.0, 14.0, 11.5), target, 3600.0, 8.0, (0.78, 0.68, 1.0))\n    add_area(\"RimWarm\", (10.0, 11.0, 4.0), target, 1400.0, 6.0, (1.0, 0.56, 0.22))\n\n    # Cameras\n    def add_cam(name, loc, look_at):\n        cdata = bpy.data.cameras.new(name=name)\n        cdata.lens = 32.0\n        cobj = bpy.data.objects.new(name, cdata)\n        cobj.location = loc\n        cobj.rotation_euler = (Vector(look_at) - Vector(loc)).to_track_quat(\"-Z\", \"Y\").to_euler()\n        link_obj(cobj, col_st)\n        return cobj\n\n    cam_45 = add_cam(\"Cam_45_Hero\", (15.5, -17.5, 9.5), (0.0, 0.0, 3.85))\n    cam_0 = add_cam(\"Cam_0_Front\", (0.0, -21.5, 5.6), (0.0, 0.0, 3.85))\n\n    # Cycles settings\n    scene.render.engine = \"CYCLES\"\n    scene.cycles.device = \"CPU\"\n    scene.cycles.samples = 32\n    scene.cycles.use_adaptive_sampling = True\n    scene.cycles.adaptive_threshold = 0.045\n    scene.cycles.max_bounces = 4\n    scene.cycles.diffuse_bounces = 2\n    scene.cycles.glossy_bounces = 3\n    scene.cycles.transmission_bounces = 2\n    scene.cycles.transparent_max_bounces = 4\n    try:\n        if len(scene.cycles.bl_rna.properties[\"denoiser\"].enum_items) > 0:\n            scene.cycles.use_denoising = True\n        else:\n            scene.cycles.use_denoising = False\n    except Exception:\n        scene.cycles.use_denoising = False\n\n    scene.render.resolution_x = 1280\n    scene.render.resolution_y = 720\n    scene.render.resolution_percentage = 100\n    scene.view_settings.view_transform = \"AgX\" if \"AgX\" in [i.identifier for i in scene.view_settings.bl_rna.properties[\"view_transform\"].enum_items] else \"Filmic\"\n    try:\n        scene.view_settings.look = \"Medium High Contrast\"\n    except Exception:\n        pass\n\n    return cam_45, cam_0\n\n\ndef set_chain_links_between(links, top_pt, bot_pt):\n    vec = Vector(bot_pt) - Vector(top_pt)\n    length = max(vec.length, 0.001)\n    dir_v = vec / length\n    q_align = Vector((0, 0, 1)).rotation_difference(dir_v)\n    for idx, lobj in enumerate(links):\n        u = (idx + 0.5) / len(links)\n        lobj.location = Vector(top_pt).lerp(Vector(bot_pt), u)\n        q_twist = Euler((0, 0, (idx % 2) * (math.pi * 0.5)), \"XYZ\").to_quaternion()\n        lobj.rotation_euler = (q_align @ q_twist).to_euler()\n\n\ndef pose_stalk(rig, swing_deg=18.0):\n    rig[\"punish_fx_root\"].hide_render = True\n    for c in rig[\"punish_fx_root\"].children:\n        c.hide_render = True\n    rig[\"shatter_fx_root\"].hide_render = True\n    for c in rig[\"shatter_fx_root\"].children:\n        c.hide_render = True\n    rig[\"cracks_obj\"].hide_render = True\n\n    rig[\"bell_rig\"].location = (0.0, 0.0, 5.42)\n    rig[\"bell_rig\"].rotation_euler = (0.0, math.radians(swing_deg), 0.0)\n    rig[\"bell_body_pivot\"].location = (0.0, 0.0, -2.05)\n    rig[\"clap_obj\"].rotation_euler = (0.0, math.radians(-swing_deg * 0.45), 0.0)\n\n    bsdf = rig[\"chain_mat\"].node_tree.nodes.get(\"Principled BSDF\")\n    set_bsdf(bsdf, [\"Emission Strength\"], 0.0)\n\n    bpy.context.view_layer.update()\n    mw = rig[\"bell_body_pivot\"].matrix_world\n    for side_key, sx in ((\"L\", 1.25), (\"R\", -1.25)):\n        yoke_w = mw @ Vector((sx, 0.0, 0.56))\n        set_chain_links_between(rig[\"chain_links\"][side_key], (sx, 0.0, 5.38), yoke_w)\n\n\ndef pose_punish(rig):\n    rig[\"punish_fx_root\"].hide_render = False\n    for c in rig[\"punish_fx_root\"].children:\n        c.hide_render = False\n    rig[\"shatter_fx_root\"].hide_render = True\n    for c in rig[\"shatter_fx_root\"].children:\n        c.hide_render = True\n    rig[\"cracks_obj\"].hide_render = True\n\n    # Slammed forward onto -Y Front salt crust\n    rig[\"bell_rig\"].location = (0.0, -1.85, 2.77)\n    rig[\"bell_rig\"].rotation_euler = (-0.14, 0.07, 0.0)\n    rig[\"bell_body_pivot\"].location = (0.0, 0.0, 0.0)\n    rig[\"clap_obj\"].rotation_euler = (0.22, -0.15, 0.0)\n\n    bsdf = rig[\"chain_mat\"].node_tree.nodes.get(\"Principled BSDF\")\n    set_bsdf(bsdf, [\"Emission Color\", \"Emission\"], (1.0, 0.14, 0.08, 1.0))\n    set_bsdf(bsdf, [\"Emission Strength\"], 9.5)\n\n    bpy.context.view_layer.update()\n    mw = rig[\"bell_body_pivot\"].matrix_world\n    for side_key, sx in ((\"L\", 1.25), (\"R\", -1.25)):\n        yoke_w = mw @ Vector((sx, 0.0, 0.56))\n        set_chain_links_between(rig[\"chain_links\"][side_key], (sx, 0.0, 5.38), yoke_w)\n\n\ndef main():\n    t0 = time.time()\n    rig = build_boss()\n\n    # Check bounds in neutral rest pose before GLB export\n    bpy.context.view_layer.update()\n    min_z, max_z, mesh_cnt = measure_boss_z_bounds(rig[\"boss_root\"])\n    print(f\"[BOUNDS] Meshes: {mesh_cnt}, minZ={min_z:.4f}, maxZ={max_z:.4f}\")\n\n    # Export clean GLB of PendulumBossRoot (rest pose, all objects visible)\n    glb_path = os.path.join(OUT_DIR, \"deafening_pendulum.glb\")\n    select_hierarchy(rig[\"boss_root\"])\n    bpy.ops.export_scene.gltf(\n        filepath=glb_path,\n        export_format=\"GLB\",\n        use_selection=True,\n        export_yup=True,\n        export_apply=True,\n        export_materials=\"EXPORT\",\n    )\n    glb_size = os.path.getsize(glb_path)\n    print(f\"[EXPORT] GLB written: {glb_path} ({glb_size / 1024:.1f} KB)\")\n\n    # Setup Studio & Cycles\n    cam_45, cam_0 = setup_studio_and_cycles(rig)\n    scene = bpy.context.scene\n\n    # Render 1: Cycles 45° Stalk Hero\n    pose_stalk(rig, swing_deg=18.0)\n    scene.camera = cam_45\n    png_stalk = os.path.join(RENDER_DIR, \"cycles_45_stalk.png\")\n    scene.render.image_settings.file_format = \"PNG\"\n    scene.render.filepath = png_stalk\n    bpy.ops.render.render(write_still=True)\n\n    # Save JPEG copy for lightweight inline viewer embed\n    img1 = bpy.data.images.load(png_stalk)\n    scene.render.image_settings.file_format = \"JPEG\"\n    scene.render.image_settings.quality = 86\n    img1.save_render(os.path.join(TMP_JPG_DIR, \"cycles_45_stalk.jpg\"))\n    bpy.data.images.remove(img1)\n    print(f\"[CYCLES] Rendered {png_stalk} in {time.time() - t0:.1f}s\")\n\n    # Render 2: Cycles 0° Punish Red-Hot Chains + Salt Thorns\n    t1 = time.time()\n    pose_punish(rig)\n    scene.camera = cam_0\n    png_punish = os.path.join(RENDER_DIR, \"cycles_0_punish.png\")\n    scene.render.image_settings.file_format = \"PNG\"\n    scene.render.filepath = png_punish\n    bpy.ops.render.render(write_still=True)\n\n    img2 = bpy.data.images.load(png_punish)\n    scene.render.image_settings.file_format = \"JPEG\"\n    scene.render.image_settings.quality = 86\n    img2.save_render(os.path.join(TMP_JPG_DIR, \"cycles_0_punish.jpg\"))\n    bpy.data.images.remove(img2)\n    print(f\"[CYCLES] Rendered {png_punish} in {time.time() - t1:.1f}s\")\n\n    # Reset cleanly to Stalk hero pose & save compressed .blend\n    pose_stalk(rig, swing_deg=18.0)\n    scene.camera = cam_45\n    blend_path = os.path.join(OUT_DIR, \"deafening_pendulum.blend\")\n    bpy.ops.wm.save_as_mainfile(filepath=blend_path, compress=True)\n    print(f\"[SAVE] .blend written: {blend_path} ({os.path.getsize(blend_path) / 1024:.1f} KB)\")\n\n\nif __name__ == \"__main__\":\n    main()\n";
+
+
+function clamp(v, lo, hi) {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+function base64ToArrayBuffer(b64) {
+  const bin = atob(b64);
+  const len = bin.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+const TARGET = new THREE.Vector3(0, 3.4, 0);
+const BASE_PRESETS = {
+  '0': new THREE.Vector3(0, 2.2, 18.2),
+  '45': new THREE.Vector3(13.2, 5.4, 14.4),
+  '90': new THREE.Vector3(19.2, 3.2, 0.0),
+  '180': new THREE.Vector3(0, 2.8, -18.5),
+  top: new THREE.Vector3(0, 23.5, 2.8),
+};
+
+function initBlenderViewer() {
+  const container = document.getElementById('viewport');
+  const diagEl = document.getElementById('webgl-fallback');
+  const statusEl = document.getElementById('glb-status');
+  if (!container) return;
+
+  const initW = container.clientWidth || window.innerWidth || 390;
+  const initH = container.clientHeight || window.innerHeight || 720;
+
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+  } catch (err) {
+    if (diagEl) {
+      diagEl.style.display = 'flex';
+      diagEl.textContent = 'WebGL 無法初始化: ' + (err && err.message ? err.message : String(err));
+    }
+    return;
+  }
+
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(initW, initH);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  container.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#11131c');
+  scene.fog = new THREE.FogExp2('#11131c', 0.008);
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+  const camera = new THREE.PerspectiveCamera(45, initW / initH, 0.1, 260);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.copy(TARGET);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.07;
+  controls.maxPolarAngle = Math.PI * 0.492;
+  controls.minDistance = 6.5;
+  controls.maxDistance = 68.0;
+  controls.autoRotate = false;
+  controls.autoRotateSpeed = 0.75;
+
+  let activePreset = '45';
+  function applyCameraPreset(presetKey, aspect = camera.aspect) {
+    activePreset = presetKey in BASE_PRESETS ? presetKey : '45';
+    const baseOffset = BASE_PRESETS[activePreset];
+    const mult = aspect < 0.85 ? clamp(1.16 / aspect, 1.0, 2.58) : 1.0;
+    camera.position.copy(TARGET).addScaledVector(baseOffset, mult);
+    controls.target.copy(TARGET);
+    controls.update();
+  }
+  applyCameraPreset('45', initW / initH);
+
+  // Boosted 3-Point Studio Lighting
+  scene.add(new THREE.HemisphereLight(0xc5d8ff, 0x2b1e38, 0.9));
+
+  const keyLight = new THREE.DirectionalLight(0xfff4e6, 2.9);
+  keyLight.position.set(11, 16, 12);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(2048, 2048);
+  keyLight.shadow.camera.near = 2;
+  keyLight.shadow.camera.far = 48;
+  keyLight.shadow.camera.left = -10.5;
+  keyLight.shadow.camera.right = 10.5;
+  keyLight.shadow.camera.top = 10.5;
+  keyLight.shadow.camera.bottom = -10.5;
+  keyLight.shadow.bias = -0.0004;
+  keyLight.shadow.normalBias = 0.02;
+  scene.add(keyLight);
+
+  const fillLight = new THREE.DirectionalLight(0x74c0fc, 1.4);
+  fillLight.position.set(-13, 8, 10);
+  scene.add(fillLight);
+
+  const rimViolet = new THREE.DirectionalLight(0xd0bfff, 2.3);
+  rimViolet.position.set(-4, 12, -14);
+  scene.add(rimViolet);
+
+  const rimWarm = new THREE.DirectionalLight(0xff922b, 0.95);
+  rimWarm.position.set(10, 3.5, -11);
+  scene.add(rimWarm);
+
+  // Matte Studio Floor + Radial Contact Shadow
+  const floorMat = new THREE.MeshStandardMaterial({
+    color: 0x1a1d28,
+    roughness: 0.8,
+    metalness: 0.2,
+    envMapIntensity: 0.38,
+  });
+  const floorMesh = new THREE.Mesh(new THREE.CircleGeometry(30, 72), floorMat);
+  floorMesh.rotation.x = -Math.PI / 2;
+  floorMesh.position.y = 0;
+  floorMesh.receiveShadow = true;
+  floorMesh.userData.skipWireframe = true;
+  scene.add(floorMesh);
+
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: 0x36415c,
+    transparent: true,
+    opacity: 0.36,
+    side: THREE.DoubleSide,
+  });
+  [6.4, 9.5, 13.5].forEach((rad) => {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(rad - 0.03, rad + 0.03, 72), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.002;
+    ring.userData.skipWireframe = true;
+    scene.add(ring);
+  });
+
+  const csCanvas = document.createElement('canvas');
+  csCanvas.width = 512;
+  csCanvas.height = 512;
+  const csCtx = csCanvas.getContext('2d');
+  const radG = csCtx.createRadialGradient(256, 256, 24, 256, 256, 250);
+  radG.addColorStop(0, 'rgba(0, 0, 0, 0.72)');
+  radG.addColorStop(0.55, 'rgba(0, 0, 0, 0.38)');
+  radG.addColorStop(1, 'rgba(0, 0, 0, 0.0)');
+  csCtx.fillStyle = radG;
+  csCtx.fillRect(0, 0, 512, 512);
+  const contactPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(17.5, 11.2),
+    new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(csCanvas),
+      transparent: true,
+      depthWrite: false,
+    })
+  );
+  contactPlane.rotation.x = -Math.PI / 2;
+  contactPlane.position.y = 0.003;
+  contactPlane.userData.skipWireframe = true;
+  scene.add(contactPlane);
+
+  // Post-Processing Pipeline (Render -> SSAO -> Bloom -> Output -> FXAA)
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+
+  let ssaoPass = null;
+  if (renderer.capabilities.isWebGL2) {
+    try {
+      ssaoPass = new SSAOPass(scene, camera, initW, initH);
+      ssaoPass.kernelRadius = 0.75;
+      ssaoPass.minDistance = 0.002;
+      ssaoPass.maxDistance = 0.14;
+      composer.addPass(ssaoPass);
+    } catch (_err) {
+      ssaoPass = null;
+    }
+  }
+
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.28, 0.42, 1.38);
+  composer.addPass(bloomPass);
+  composer.addPass(new OutputPass());
+
+  const fxaaPass = new ShaderPass(FXAAShader);
+  const pr = renderer.getPixelRatio();
+  fxaaPass.material.uniforms.resolution.value.set(1 / (initW * pr), 1 / (initH * pr));
+  composer.addPass(fxaaPass);
+
+  // Resize Handling
+  let lastAspect = initW / initH;
+  function handleResize(w, h) {
+    if (w <= 0 || h <= 0) return;
+    const prevAspect = lastAspect;
+    const newAspect = w / h;
+    lastAspect = newAspect;
+    camera.aspect = newAspect;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+    composer.setSize(w, h);
+    if (ssaoPass) ssaoPass.setSize(w, h);
+    bloomPass.setSize(w, h);
+    const dpr = renderer.getPixelRatio();
+    fxaaPass.material.uniforms.resolution.value.set(1 / (w * dpr), 1 / (h * dpr));
+    if ((prevAspect < 0.85) !== (newAspect < 0.85) || Math.abs(prevAspect - newAspect) > 0.15) {
+      applyCameraPreset(activePreset, newAspect);
+    }
+  }
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.contentRect.width > 0 && entry.contentRect.height > 0) {
+          handleResize(entry.contentRect.width, entry.contentRect.height);
+        }
+      }
+    });
+    ro.observe(container);
+  }
+  window.addEventListener('resize', () => {
+    handleResize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
+  });
+
+  // --- GLB Rig State & Animator ---
+  let rig = null;
+  let currentBossMode = 'stalk';
+  let podsOn = true;
+  let wireframeEnabled = false;
+  let rawGlbBuffer = null;
+
+  const _pA = new THREE.Vector3();
+  const _pB = new THREE.Vector3();
+  const _dir = new THREE.Vector3();
+  const _up = new THREE.Vector3(0, 1, 0);
+  const _quat = new THREE.Quaternion();
+  const _localAnchor = new THREE.Vector3();
+  const _rootInv = new THREE.Matrix4();
+
+  function updateChains(mode, time) {
+    if (!rig) return;
+    rig.bossRoot.updateMatrixWorld(true);
+    _rootInv.copy(rig.bossRoot.matrixWorld).invert();
+
+    const gantryMatW = rig.overheadGantryRoot ? rig.overheadGantryRoot.matrixWorld : rig.bossRoot.matrixWorld;
+    const bellMatW = rig.bellBodyPivot.matrixWorld;
+
+    [
+      { x: 1.25, links: rig.chainsL },
+      { x: -1.25, links: rig.chainsR },
+    ].forEach((side, sIdx) => {
+      const topAnchor = new THREE.Vector3(side.x, 5.38, 0)
+        .applyMatrix4(gantryMatW)
+        .applyMatrix4(_rootInv);
+      _localAnchor.set(side.x, 0.56, 0);
+      const bellYoke = _localAnchor.clone().applyMatrix4(bellMatW).applyMatrix4(_rootInv);
+
+      if (mode === 'shatter') {
+        const half = Math.floor(side.links.length / 2);
+        const sway = Math.sin(time * 2.6 + sIdx * 1.4) * 0.22;
+        for (let i = 0; i < half; i++) {
+          const t = i / (half - 1);
+          const link = side.links[i];
+          link.visible = true;
+          link.position.set(
+            topAnchor.x + sway * t * 0.6,
+            topAnchor.y - t * 1.45,
+            Math.sin(time * 3.1 + i) * 0.08 * t
+          );
+          link.rotation.set(0.15 * t, (i % 2) * (Math.PI / 2), sway * 0.4);
+        }
+        for (let i = half; i < side.links.length; i++) {
+          const u = (i - half) / (side.links.length - half - 1);
+          const link = side.links[i];
+          link.visible = true;
+          link.position.set(
+            bellYoke.x + (side.x > 0 ? 0.35 : -0.35) * u,
+            Math.max(0.18, bellYoke.y - u * 0.55),
+            bellYoke.z + u * 0.62
+          );
+          link.rotation.set(Math.PI * 0.42, (i % 2) * (Math.PI / 2), 0.35 * u);
+        }
+      } else {
+        _pA.copy(topAnchor);
+        _pB.copy(bellYoke);
+        _dir.subVectors(_pB, _pA);
+        const len = Math.max(_dir.length(), 0.001);
+        _dir.divideScalar(len);
+        _quat.setFromUnitVectors(_up, _dir);
+        for (let i = 0; i < side.links.length; i++) {
+          const u = (i + 0.5) / side.links.length;
+          const link = side.links[i];
+          link.visible = true;
+          link.position.lerpVectors(_pA, _pB, u);
+          link.quaternion.copy(_quat);
+          link.rotateY((i % 2) * (Math.PI / 2));
+          if (mode === 'punish') {
+            link.position.x += Math.sin(time * 52 + i * 1.9) * 0.015;
+          }
+        }
+      }
+    });
+  }
+
+  function applyRigPose(mode, time) {
+    if (!rig) return;
+
+    // Reset rest transforms
+    if (rig.overheadGantryRoot) {
+      rig.overheadGantryRoot.position.copy(rig.overheadGantryRoot.userData.basePos);
+      rig.overheadGantryRoot.rotation.copy(rig.overheadGantryRoot.userData.baseRot);
+    }
+    if (rig.leftCrawlerRoot) {
+      rig.leftCrawlerRoot.position.copy(rig.leftCrawlerRoot.userData.basePos);
+      rig.leftCrawlerRoot.rotation.copy(rig.leftCrawlerRoot.userData.baseRot);
+    }
+    if (rig.leftPillarPivot) {
+      rig.leftPillarPivot.rotation.copy(rig.leftPillarPivot.userData.baseRot);
+    }
+    if (rig.leftBrokenPads) {
+      rig.leftBrokenPads.position.copy(rig.leftBrokenPads.userData.basePos);
+      rig.leftBrokenPads.rotation.copy(rig.leftBrokenPads.userData.baseRot);
+    }
+    if (rig.leftCasemate && rig.armorMatOrig) {
+      rig.leftCasemate.material = rig.armorMatOrig;
+    }
+    if (rig.leftBreachCracks) rig.leftBreachCracks.visible = false;
+    if (rig.punishFxRoot) rig.punishFxRoot.visible = false;
+    if (rig.shatterFxRoot) rig.shatterFxRoot.visible = false;
+
+    if (rig.cryoPod) rig.cryoPod.visible = podsOn;
+    if (rig.turbinePod) rig.turbinePod.visible = podsOn;
+
+    if (mode === 'stalk') {
+      const swing = Math.sin(time * 2.2) * 0.42;
+      rig.bellRig.position.set(0, 5.42, 0);
+      rig.bellRig.rotation.set(0, 0, swing);
+      rig.bellBodyPivot.position.set(0, -2.05, 0);
+      rig.bellBodyPivot.rotation.set(0, 0, 0);
+      if (rig.bellClapper) rig.bellClapper.rotation.set(0, 0, Math.sin(time * 2.2 - 0.55) * 0.34);
+
+      if (rig.chainMat) {
+        rig.chainMat.color.set('#b8c2cc');
+        rig.chainMat.emissive.set('#ff3b3b');
+        rig.chainMat.emissiveIntensity = 0.0;
+      }
+    } else if (mode === 'punish') {
+      rig.bellRig.position.set(0, 2.77, 1.85);
+      rig.bellRig.rotation.set(0.14, 0, 0.07);
+      rig.bellBodyPivot.position.set(0, 0, 0);
+      rig.bellBodyPivot.rotation.set(0, 0, 0);
+      if (rig.bellClapper) rig.bellClapper.rotation.set(-0.22, 0, -0.15);
+
+      const pulse = 0.5 + 0.5 * Math.sin(time * 12);
+      if (rig.chainMat) {
+        rig.chainMat.color.set('#ff6b6b');
+        rig.chainMat.emissive.set('#ff2a2a');
+        rig.chainMat.emissiveIntensity = 2.6 + pulse * 0.9;
+      }
+      if (rig.punishFxRoot) rig.punishFxRoot.visible = true;
+      if (rig.punishSlamRing) {
+        const sc = 0.92 + ((time * 0.9) % 1) * 0.95;
+        rig.punishSlamRing.scale.set(sc, 1.0, sc);
+        if (rig.punishSlamRing.material) {
+          rig.punishSlamRing.material.opacity = Math.max(0.08, (1 - ((time * 0.9) % 1)) * 0.78);
+        }
+      }
+    } else if (mode === 'shatter') {
+      rig.bellRig.position.set(0.55, 2.54, 0.85);
+      rig.bellRig.rotation.set(0.16, 0.32, -1.24);
+      rig.bellBodyPivot.position.set(0, 0, 0);
+      rig.bellBodyPivot.rotation.set(0, 0, 0);
+      if (rig.bellClapper) rig.bellClapper.rotation.set(0, 0, 0.45);
+
+      if (rig.chainMat) {
+        rig.chainMat.color.set('#6c757d');
+        rig.chainMat.emissiveIntensity = 0.0;
+      }
+      if (rig.leftCrawlerRoot) {
+        rig.leftCrawlerRoot.position.set(4.90, 0.26, 0.06);
+        rig.leftCrawlerRoot.rotation.set(0.04, 0.03, -0.10);
+      }
+      if (rig.leftPillarPivot) {
+        rig.leftPillarPivot.rotation.set(0, 0, 0.065);
+      }
+      if (rig.overheadGantryRoot) {
+        rig.overheadGantryRoot.position.set(0, -0.10, 0);
+        rig.overheadGantryRoot.rotation.set(0, 0, -0.035);
+      }
+      if (rig.leftCasemate && rig.damagedArmorMat) {
+        rig.leftCasemate.material = rig.damagedArmorMat;
+      }
+      if (rig.leftBrokenPads) {
+        rig.leftBrokenPads.position.set(0.08, 0.14, 0.18);
+        rig.leftBrokenPads.rotation.set(0.18, 0.12, 0.10);
+      }
+      if (rig.leftBreachCracks) rig.leftBreachCracks.visible = true;
+      if (rig.shatterFxRoot) rig.shatterFxRoot.visible = true;
+
+      rig.smokePuffs.forEach((p, idx) => {
+        const life = (time * 0.55 + idx / rig.smokePuffs.length) % 1;
+        p.position.set(
+          4.95 + Math.sin(time * 2.1 + idx) * (0.32 + life * 0.7),
+          1.8 + life * 4.4,
+          -0.35 - life * 1.85
+        );
+        p.scale.setScalar(0.65 + life * 1.35);
+        if (p.material && p.material.transparent) {
+          p.material.opacity = Math.max(0.04, (1 - life) * 0.72);
+        }
+      });
+      rig.emberSparks.forEach((e, idx) => {
+        const life = (time * 0.95 + idx / rig.emberSparks.length) % 1;
+        e.position.set(
+          4.95 + Math.sin(time * 5 + idx * 1.7) * (0.45 + life * 1.1),
+          1.7 + life * 3.8,
+          -0.35 + Math.cos(time * 4 + idx * 2.1) * (0.45 + life * 0.9)
+        );
+        e.scale.setScalar(1.0 - life * 0.7);
+      });
+    }
+
+    rig.turbineFans.forEach((fan, idx) => {
+      fan.rotation.z = time * (idx === 0 ? 14 : -14);
+    });
+    if (rig.spireOrb) {
+      rig.spireOrb.rotation.y = time * 1.8;
+    }
+
+    updateChains(mode, time);
+  }
+
+  function onGlbLoaded(gltf) {
+    const modelScene = gltf.scene;
+    scene.add(modelScene);
+
+    const byName = new Map();
+    let chainMat = null;
+    let armorMatOrig = null;
+    const smokePuffs = [];
+    const emberSparks = [];
+    const turbineFans = [];
+
+    modelScene.traverse((obj) => {
+      if (obj.name) byName.set(obj.name, obj);
+      if (obj.isMesh) {
+        const nm = obj.name || '';
+        const isSmallOrFx =
+          nm.includes('TrackPads') ||
+          nm.includes('BrokenPads') ||
+          nm.includes('CoilSpring') ||
+          nm.includes('SmokePuff') ||
+          nm.includes('EmberSpark') ||
+          nm.includes('PunishSlamRing') ||
+          nm.includes('ChainLink');
+        obj.castShadow = !isSmallOrFx;
+        obj.receiveShadow = !nm.includes('SmokePuff') && !nm.includes('EmberSpark') && !nm.includes('PunishSlamRing');
+        if (nm.includes('SmokePuff') || nm.includes('EmberSpark') || nm.includes('PunishSlamRing')) {
+          obj.userData.skipWireframe = true;
+        }
+        if (obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach((m) => {
+            if ('envMapIntensity' in m) m.envMapIntensity = 1.4;
+            if (m.name === 'ChainSteelMat' && !chainMat) chainMat = m.clone();
+            if (m.name === 'DarkIronArmorMat' && !armorMatOrig) armorMatOrig = m;
+          });
+        }
+      }
+      if (obj.name && obj.name.startsWith('SmokePuff_')) {
+        // Clone material per puff so opacity animates independently
+        if (obj.material) obj.material = obj.material.clone();
+        smokePuffs.push(obj);
+      }
+      if (obj.name && obj.name.startsWith('EmberSpark_')) emberSparks.push(obj);
+      if (obj.name && obj.name.startsWith('TurbineFan_')) turbineFans.push(obj);
+    });
+
+    const chainsL = [];
+    const chainsR = [];
+    for (let i = 0; i < 14; i++) {
+      const l = byName.get(`ChainLink_L_${i}`);
+      const r = byName.get(`ChainLink_R_${i}`);
+      if (l) {
+        if (chainMat) l.material = chainMat;
+        chainsL.push(l);
+      }
+      if (r) {
+        if (chainMat) r.material = chainMat;
+        chainsR.push(r);
+      }
+    }
+
+    let damagedArmorMat = null;
+    if (armorMatOrig) {
+      damagedArmorMat = armorMatOrig.clone();
+      damagedArmorMat.color.set('#b68a84');
+      damagedArmorMat.emissive.set('#6b1d12');
+      damagedArmorMat.emissiveIntensity = 0.45;
+    }
+
+    const bossRoot = byName.get('PendulumBossRoot') || modelScene;
+    const trackedNames = [
+      'PendulumBossRoot',
+      'LeftCrawlerRoot',
+      'LeftGantryPillarPivot',
+      'LeftBrokenPads',
+      'OverheadGantryRoot',
+      'ChurchBellRig',
+      'ChurchBellBodyPivot',
+      'BellClapper',
+    ];
+    trackedNames.forEach((n) => {
+      const o = byName.get(n);
+      if (o) {
+        o.userData.basePos = o.position.clone();
+        o.userData.baseRot = o.rotation.clone();
+      }
+    });
+
+    rig = {
+      bossRoot,
+      leftCrawlerRoot: byName.get('LeftCrawlerRoot'),
+      leftCasemate: byName.get('LeftCrawlerCasemate'),
+      leftPillarPivot: byName.get('LeftGantryPillarPivot'),
+      leftBrokenPads: byName.get('LeftBrokenPads'),
+      leftBreachCracks: byName.get('LeftBreachCracks'),
+      overheadGantryRoot: byName.get('OverheadGantryRoot'),
+      bellRig: byName.get('ChurchBellRig'),
+      bellBodyPivot: byName.get('ChurchBellBodyPivot'),
+      bellClapper: byName.get('BellClapper'),
+      cryoPod: byName.get('DetachableCryoPod'),
+      turbinePod: byName.get('DetachableTurbinePod'),
+      punishFxRoot: byName.get('PunishSaltThornsFX'),
+      punishSlamRing: byName.get('PunishSlamRing'),
+      shatterFxRoot: byName.get('ShatterSmokeEmbersFX'),
+      spireOrb: byName.get('SpireTuningOrb'),
+      chainsL,
+      chainsR,
+      chainMat,
+      armorMatOrig,
+      damagedArmorMat,
+      smokePuffs,
+      emberSparks,
+      turbineFans,
+    };
+
+    applyRigPose(currentBossMode, 0);
+    window.__RENDER_STATS__.glbLoaded = true;
+    if (statusEl) statusEl.style.display = 'none';
+  }
+
+  function onGlbError(err) {
+    if (statusEl) statusEl.textContent = 'GLB 載入失敗: ' + (err && err.message ? err.message : String(err));
+  }
+
+  const loader = new GLTFLoader();
+  if (typeof window.__BLENDER_GLB_B64__ === 'string' && window.__BLENDER_GLB_B64__.length > 0) {
+    rawGlbBuffer = base64ToArrayBuffer(window.__BLENDER_GLB_B64__);
+    loader.parse(rawGlbBuffer, '', onGlbLoaded, onGlbError);
+  } else {
+    loader.load('./deafening_pendulum.glb', onGlbLoaded, undefined, onGlbError);
+  }
+
+  // --- Interactive HUD Controls ---
+  function setPreset(key) {
+    applyCameraPreset(key, camera.aspect);
+    document.querySelectorAll('[data-preset]').forEach((el) => {
+      el.classList.toggle('active', el.getAttribute('data-preset') === activePreset);
+    });
+  }
+
+  function setBossMode(mode) {
+    currentBossMode = mode;
+    applyRigPose(mode, 0);
+    document.querySelectorAll('[data-mode]').forEach((el) => {
+      el.classList.toggle('active', el.getAttribute('data-mode') === mode);
+    });
+  }
+
+  function setPods(enabled) {
+    podsOn = !!enabled;
+    if (rig) {
+      if (rig.cryoPod) rig.cryoPod.visible = podsOn;
+      if (rig.turbinePod) rig.turbinePod.visible = podsOn;
+    }
+    const btn = document.getElementById('btn-pods');
+    if (btn) btn.classList.toggle('active', podsOn);
+  }
+
+  function setAutoRotate(enabled) {
+    controls.autoRotate = !!enabled;
+    const btn = document.getElementById('btn-rot');
+    if (btn) btn.classList.toggle('active', controls.autoRotate);
+  }
+
+  function setWireframe(enabled) {
+    wireframeEnabled = !!enabled;
+    scene.traverse((obj) => {
+      if (!obj.isMesh || obj.userData.skipWireframe) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      mats.forEach((mat) => {
+        if (!mat || typeof mat.wireframe !== 'boolean') return;
+        if (mat.userData.origWireframe === undefined) {
+          mat.userData.origWireframe = mat.wireframe;
+        }
+        mat.wireframe = wireframeEnabled ? true : mat.userData.origWireframe;
+      });
+    });
+    const btn = document.getElementById('btn-wire');
+    if (btn) btn.classList.toggle('active', wireframeEnabled);
+  }
+
+  function toggleCyclesModal(forceState) {
+    const modal = document.getElementById('cycles-modal');
+    if (!modal) return;
+    const next = forceState !== undefined ? !!forceState : !modal.classList.contains('open');
+    if (next) {
+      const imgStalk = document.getElementById('cycles-img-stalk');
+      const imgPunish = document.getElementById('cycles-img-punish');
+      if (window.__CYCLES_IMGS__) {
+        if (imgStalk && !imgStalk.src) imgStalk.src = window.__CYCLES_IMGS__.stalk;
+        if (imgPunish && !imgPunish.src) imgPunish.src = window.__CYCLES_IMGS__.punish;
+      } else {
+        if (imgStalk && !imgStalk.src) imgStalk.src = './renders/cycles_45_stalk.png';
+        if (imgPunish && !imgPunish.src) imgPunish.src = './renders/cycles_0_punish.png';
+      }
+    }
+    modal.classList.toggle('open', next);
+    const btn = document.getElementById('btn-cycles');
+    if (btn) btn.classList.toggle('active', next);
+  }
+
+  document.querySelectorAll('[data-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => setPreset(btn.getAttribute('data-preset')));
+  });
+  document.querySelectorAll('[data-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => setBossMode(btn.getAttribute('data-mode')));
+  });
+  const btnPods = document.getElementById('btn-pods');
+  if (btnPods) btnPods.addEventListener('click', () => setPods(!podsOn));
+  const btnRot = document.getElementById('btn-rot');
+  if (btnRot) btnRot.addEventListener('click', () => setAutoRotate(!controls.autoRotate));
+  const btnWire = document.getElementById('btn-wire');
+  if (btnWire) btnWire.addEventListener('click', () => setWireframe(!wireframeEnabled));
+  const btnCycles = document.getElementById('btn-cycles');
+  if (btnCycles) btnCycles.addEventListener('click', () => toggleCyclesModal());
+  const btnCloseModal = document.getElementById('cycles-close');
+  if (btnCloseModal) btnCloseModal.addEventListener('click', () => toggleCyclesModal(false));
+  const modalBg = document.getElementById('cycles-modal');
+  if (modalBg) {
+    modalBg.addEventListener('click', (e) => {
+      if (e.target === modalBg) toggleCyclesModal(false);
+    });
+  }
+
+  const btnGlb = document.getElementById('btn-glb');
+  if (btnGlb) {
+    btnGlb.addEventListener('click', () => {
+      if (rawGlbBuffer) {
+        const blob = new Blob([rawGlbBuffer], { type: 'model/gltf-binary' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'deafening_pendulum.glb';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } else {
+        const a = document.createElement('a');
+        a.href = './deafening_pendulum.glb';
+        a.download = 'deafening_pendulum.glb';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+    });
+  }
+
+  const btnCopy = document.getElementById('btn-copy');
+  if (btnCopy) {
+    btnCopy.addEventListener('click', async () => {
+      const src = window.__EXPORT_BPY_SRC__ || '';
+      let copied = false;
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        try {
+          await Promise.race([
+            navigator.clipboard.writeText(src),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 250)),
+          ]);
+          copied = true;
+        } catch (_e) {
+          copied = false;
+        }
+      }
+      if (!copied && src) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = src;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          ta.style.pointerEvents = 'none';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          copied = true;
+        } catch (_e2) {
+          copied = false;
+        }
+      }
+      window.__LAST_EXPORTED_BPY__ = src;
+      const prev = btnCopy.textContent;
+      btnCopy.textContent = copied ? '✓ 已複製' : '✓ 已匯出';
+      btnCopy.classList.add('active');
+      setTimeout(() => {
+        btnCopy.textContent = prev;
+        btnCopy.classList.remove('active');
+      }, 1500);
+    });
+  }
+
+  // --- Diagnostics & Render Loop ---
+  window.__RENDER_STATS__ = { frames: 0, glbLoaded: false, composerFailed: false };
+  window.__VIEWER_API__ = {
+    setPreset,
+    setBossMode,
+    setWireframe,
+    setPods,
+    setAutoRotate,
+    toggleCyclesModal,
+    getDiagnostics() {
+      if (!rig) return { glbLoaded: false };
+      rig.bossRoot.updateMatrixWorld(true);
+      const box = new THREE.Box3();
+      rig.bossRoot.traverse((o) => {
+        if (o.isMesh && o.visible) {
+          let vis = true;
+          let p = o.parent;
+          while (p) {
+            if (!p.visible) { vis = false; break; }
+            p = p.parent;
+          }
+          if (vis) box.expandByObject(o);
+        }
+      });
+      const names = new Set();
+      rig.bossRoot.traverse((o) => { if (o !== rig.bossRoot && o.name) names.add(o.name); });
+      const frontObj = rig.bossRoot.getObjectByName('LeftSiegeDozerRam');
+      const rearObj = rig.bossRoot.getObjectByName('LeftRearExhaust');
+      const fCenter = new THREE.Vector3();
+      const rCenter = new THREE.Vector3();
+      if (frontObj) new THREE.Box3().setFromObject(frontObj).getCenter(fCenter);
+      if (rearObj) new THREE.Box3().setFromObject(rearObj).getCenter(rCenter);
+      return {
+        glbLoaded: true,
+        namedNodeCount: names.size,
+        mode: currentBossMode,
+        podsVisible: podsOn,
+        wireframe: wireframeEnabled,
+        bounds: {
+          minX: Number(box.min.x.toFixed(3)),
+          maxX: Number(box.max.x.toFixed(3)),
+          minY: Number(box.min.y.toFixed(3)),
+          maxY: Number(box.max.y.toFixed(3)),
+          minZ: Number(box.min.z.toFixed(3)),
+          maxZ: Number(box.max.z.toFixed(3)),
+        },
+        frontRamCenterZ: Number(fCenter.z.toFixed(3)),
+        rearExhaustCenterZ: Number(rCenter.z.toFixed(3)),
+        cameraDistance: Number(camera.position.distanceTo(controls.target).toFixed(2)),
+        aspect: Number(camera.aspect.toFixed(3)),
+        frames: window.__RENDER_STATS__.frames,
+      };
+    },
+  };
+
+  let composerActive = true;
+  const clock = new THREE.Clock();
+  function animate() {
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+    if (rig) applyRigPose(currentBossMode, t);
+    controls.update();
+
+    if (composerActive) {
+      try {
+        composer.render();
+      } catch (_err) {
+        composerActive = false;
+        window.__RENDER_STATS__.composerFailed = true;
+        renderer.render(scene, camera);
+      }
+    } else {
+      renderer.render(scene, camera);
+    }
+    window.__RENDER_STATS__.frames += 1;
+  }
+  animate();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initBlenderViewer);
+} else {
+  initBlenderViewer();
+}
+
+  </script>
+</body>
+</html>

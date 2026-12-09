@@ -1,0 +1,2459 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>靜默鐘擺・廢土移動吊鐘龍門載具 — Three.js 3D 展示模型</title>
+  <style>
+    :root {
+      --bg-panel: rgba(24, 20, 16, 0.80);
+      --border-rust: rgba(188, 134, 72, 0.38);
+      --accent-amber: #e2963a;
+      --accent-amber-soft: rgba(226, 150, 58, 0.20);
+      --text-main: #efe6d8;
+      --text-muted: #b5a692;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #c2b199;
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Segoe UI", sans-serif;
+      user-select: none;
+    }
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    #hud-card {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 20;
+      width: min(272px, calc(100vw - 24px));
+      background: var(--bg-panel);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-rust);
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+    }
+    .hud-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .hud-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      color: #f4eadc;
+      line-height: 1.25;
+    }
+    #hud-toggle {
+      appearance: none;
+      border: 1px solid var(--border-rust);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-muted);
+      border-radius: 6px;
+      font-size: 11px;
+      padding: 2px 7px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    #hud-card.collapsed .hud-body { display: none; }
+    .hud-sub {
+      font-size: 10px;
+      letter-spacing: 1px;
+      color: var(--accent-amber);
+      margin-top: 3px;
+      font-weight: 600;
+    }
+    .hud-badge {
+      display: inline-block;
+      margin-top: 7px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #f8d49c;
+      background: var(--accent-amber-soft);
+      border: 1px solid rgba(226, 150, 58, 0.42);
+      border-radius: 999px;
+    }
+    .hud-specs {
+      margin-top: 8px;
+      list-style: none;
+      font-size: 11px;
+      line-height: 1.48;
+      color: var(--text-muted);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 7px;
+    }
+    .hud-specs li::before {
+      content: "▪ ";
+      color: var(--accent-amber);
+    }
+
+    #controls-bar {
+      position: fixed;
+      left: 50%;
+      bottom: 12px;
+      transform: translateX(-50%);
+      z-index: 20;
+      width: min(740px, calc(100vw - 16px));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .ctrl-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-rust);
+      border-radius: 12px;
+      padding: 5px 7px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+      pointer-events: auto;
+      max-width: 100%;
+    }
+    #preset-row {
+      flex-wrap: nowrap;
+      overflow: hidden;
+    }
+    #action-row {
+      flex-wrap: wrap;
+    }
+    .ctrl-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: #dfd3c2;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .ctrl-btn:hover {
+      background: rgba(226, 150, 58, 0.16);
+      border-color: rgba(226, 150, 58, 0.45);
+    }
+    .ctrl-btn.active {
+      background: rgba(226, 150, 58, 0.28);
+      border-color: var(--accent-amber);
+      color: #fff2dc;
+    }
+    .ctrl-sep {
+      width: 1px;
+      height: 18px;
+      background: rgba(255, 255, 255, 0.14);
+      margin: 0 1px;
+    }
+
+    @media (max-width: 600px) {
+      #hud-card {
+        top: 8px;
+        left: 8px;
+        width: calc(100vw - 16px);
+        max-width: 310px;
+        padding: 7px 10px;
+      }
+      .hud-title { font-size: 12.5px; }
+      #controls-bar {
+        bottom: 8px;
+        width: calc(100vw - 12px);
+        gap: 4px;
+      }
+      .ctrl-row {
+        padding: 4px 5px;
+        gap: 3.5px;
+        border-radius: 10px;
+      }
+      .ctrl-btn {
+        font-size: 10.5px;
+        padding: 4.5px 7px;
+        border-radius: 7px;
+      }
+      #preset-row .ctrl-btn {
+        padding: 4.5px 8px;
+        font-size: 10.5px;
+      }
+      .ctrl-sep { display: none; }
+    }
+  </style>
+  <script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <div id="hud-card">
+    <div class="hud-header">
+      <div class="hud-title">靜默鐘擺・廢土移動吊鐘龍門載具</div>
+      <button id="hud-toggle" type="button">資訊</button>
+    </div>
+    <div class="hud-body">
+      <div class="hud-sub">20-PART WASTELAND BELL GANTRY</div>
+      <div id="mode-badge" class="hud-badge">行駛鎖固・敲鐘循環</div>
+      <ul class="hud-specs">
+        <li>垂直受力吊鍊 + 鍛造卸扣 + 45° 防晃鎖固穩定鏈</li>
+        <li>右側 (+X) 液壓擺臂機械撞錘 &amp; 銅綠裂紋巨鐘 (離地 1.48m)</li>
+        <li>前傾強化液壓撐桿、推土鏟連桿與鐵箍綁帶備用油桶</li>
+        <li>20 組件可互動切換「敲鐘／擺盪／20件爆炸圖」檢視</li>
+      </ul>
+    </div>
+  </div>
+
+  <div id="controls-bar">
+    <div id="preset-row" class="ctrl-row">
+      <button id="btn-p0" class="ctrl-btn" type="button">0° 正視</button>
+      <button id="btn-p45" class="ctrl-btn active" type="button">45° 透視</button>
+      <button id="btn-p90" class="ctrl-btn" type="button">90° 側視</button>
+      <button id="btn-p180" class="ctrl-btn" type="button">180° 背視</button>
+      <button id="btn-ptop" class="ctrl-btn" type="button">俯視</button>
+    </div>
+    <div id="action-row" class="ctrl-row">
+      <button id="btn-strike" class="ctrl-btn active" type="button">敲鐘</button>
+      <button id="btn-swing" class="ctrl-btn" type="button">擺盪</button>
+      <button id="btn-explode" class="ctrl-btn" type="button">20件爆炸圖</button>
+      <div class="ctrl-sep"></div>
+      <button id="btn-env" class="ctrl-btn" type="button">荒原</button>
+      <button id="btn-spin" class="ctrl-btn" type="button">自轉</button>
+      <button id="btn-wire" class="ctrl-btn" type="button">線框</button>
+      <button id="btn-copy" class="ctrl-btn" type="button">複製 JS</button>
+    </div>
+  </div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
+
+window.__EXPORT_FACTORY_SRC__ = "export function createWastelandPendulumMesh(THREE, extras = {}, opts = {}) {\n  const RoundedBoxGeometry = extras.RoundedBoxGeometry;\n  if (!THREE || !RoundedBoxGeometry) {\n    throw new Error('createWastelandPendulumMesh requires THREE and { RoundedBoxGeometry }');\n  }\n\n  const maxAniso = Math.min(8, opts.maxAnisotropy || 8);\n\n  // ---------- 1. Deterministic PRNG & CanvasTexture PBR + Sobel Normal Maps ----------\n  function makeRng(seed) {\n    let s = seed >>> 0;\n    return () => {\n      s = (Math.imul(1664525, s) + 1013904223) >>> 0;\n      return s / 4294967296;\n    };\n  }\n\n  function createCanvas(size = 512) {\n    const c = document.createElement('canvas');\n    c.width = size;\n    c.height = size;\n    return { canvas: c, ctx: c.getContext('2d') };\n  }\n\n  function makeNormalAndRoughnessMaps(heightCanvas, strength = 2.6, baseRough = 0.76, roughSpread = 0.16) {\n    const w = heightCanvas.width;\n    const h = heightCanvas.height;\n    const hData = heightCanvas.getContext('2d').getImageData(0, 0, w, h).data;\n\n    const nCanvas = document.createElement('canvas');\n    nCanvas.width = w;\n    nCanvas.height = h;\n    const nCtx = nCanvas.getContext('2d');\n    const nImg = nCtx.createImageData(w, h);\n\n    const rCanvas = document.createElement('canvas');\n    rCanvas.width = w;\n    rCanvas.height = h;\n    const rCtx = rCanvas.getContext('2d');\n    const rImg = rCtx.createImageData(w, h);\n\n    const sampleH = (x, y) => {\n      const xx = ((x % w) + w) % w;\n      const yy = ((y % h) + h) % h;\n      return hData[(yy * w + xx) * 4] / 255;\n    };\n\n    for (let y = 0; y < h; y++) {\n      for (let x = 0; x < w; x++) {\n        const tl = sampleH(x - 1, y - 1);\n        const t = sampleH(x, y - 1);\n        const tr = sampleH(x + 1, y - 1);\n        const l = sampleH(x - 1, y);\n        const c = sampleH(x, y);\n        const r = sampleH(x + 1, y);\n        const bl = sampleH(x - 1, y + 1);\n        const b = sampleH(x, y + 1);\n        const br = sampleH(x + 1, y + 1);\n\n        const dX = (tr + 2 * r + br) - (tl + 2 * l + bl);\n        const dY = (bl + 2 * b + br) - (tl + 2 * t + tr);\n        let nx = -dX * strength;\n        let ny = -dY * strength;\n        let nz = 1.0;\n        const len = Math.hypot(nx, ny, nz) || 1;\n        nx /= len;\n        ny /= len;\n        nz /= len;\n\n        const idx = (y * w + x) * 4;\n        nImg.data[idx] = Math.round((nx * 0.5 + 0.5) * 255);\n        nImg.data[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);\n        nImg.data[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);\n        nImg.data[idx + 3] = 255;\n\n        const roughVal = Math.max(0.18, Math.min(0.98, baseRough + (0.5 - c) * roughSpread));\n        const rByte = Math.round(roughVal * 255);\n        rImg.data[idx] = rByte;\n        rImg.data[idx + 1] = rByte;\n        rImg.data[idx + 2] = rByte;\n        rImg.data[idx + 3] = 255;\n      }\n    }\n    nCtx.putImageData(nImg, 0, 0);\n    rCtx.putImageData(rImg, 0, 0);\n\n    const nTex = new THREE.CanvasTexture(nCanvas);\n    nTex.wrapS = nTex.wrapT = THREE.RepeatWrapping;\n    nTex.anisotropy = maxAniso;\n\n    const rTex = new THREE.CanvasTexture(rCanvas);\n    rTex.wrapS = rTex.wrapT = THREE.RepeatWrapping;\n    rTex.anisotropy = maxAniso;\n\n    return { normalMap: nTex, roughnessMap: rTex };\n  }\n\n  function finishColorTex(canvas, repeatX = 1, repeatY = 1) {\n    const tex = new THREE.CanvasTexture(canvas);\n    tex.colorSpace = THREE.SRGBColorSpace;\n    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;\n    tex.repeat.set(repeatX, repeatY);\n    tex.anisotropy = maxAniso;\n    return tex;\n  }\n\n  // Armor Plate Texture: Low-saturation umber-iron, patchy orange-brown rust, hand welds, oil drips, desert sand\n  function buildArmorTextures() {\n    const S = 512;\n    const rng = makeRng(4041);\n    const { canvas: c, ctx } = createCanvas(S);\n    const { canvas: hc, ctx: hctx } = createCanvas(S);\n\n    ctx.fillStyle = '#474038';\n    ctx.fillRect(0, 0, S, S);\n    hctx.fillStyle = '#808080';\n    hctx.fillRect(0, 0, S, S);\n\n    // Subtle multi-tone steel plates\n    for (let i = 0; i < 16; i++) {\n      const px = rng() * S;\n      const py = rng() * S;\n      const pw = 65 + rng() * 140;\n      const ph = 50 + rng() * 130;\n      const shade = 52 + Math.floor(rng() * 24);\n      ctx.fillStyle = `rgba(${shade + 8}, ${shade + 2}, ${shade - 4}, 0.28)`;\n      ctx.fillRect(px, py, pw, ph);\n      hctx.fillStyle = `rgba(${120 + Math.floor(rng() * 20)}, 128, 128, 0.35)`;\n      hctx.fillRect(px, py, pw, ph);\n    }\n\n    // Irregular oxidized rust patches\n    for (let i = 0; i < 65; i++) {\n      const rx = rng() * S;\n      const ry = rng() * S;\n      const rr = 14 + rng() * 48;\n      const g = ctx.createRadialGradient(rx, ry, 2, rx, ry, rr);\n      g.addColorStop(0, `rgba(116, 66, 39, ${0.35 + rng() * 0.35})`);\n      g.addColorStop(0.6, `rgba(88, 52, 34, 0.22)`);\n      g.addColorStop(1, 'rgba(71, 64, 56, 0)');\n      ctx.fillStyle = g;\n      ctx.beginPath();\n      ctx.arc(rx, ry, rr, 0, Math.PI * 2);\n      ctx.fill();\n\n      hctx.fillStyle = `rgba(92, 92, 92, 0.25)`;\n      hctx.beginPath();\n      hctx.arc(rx, ry, rr * 0.7, 0, Math.PI * 2);\n      hctx.fill();\n    }\n\n    // Irregular welded seam & uneven rivet beads (hand-built scrap aesthetic)\n    for (let s = 0; s < 5; s++) {\n      const isH = s % 2 === 0;\n      const pos = 55 + s * 92 + (rng() - 0.5) * 18;\n      ctx.strokeStyle = 'rgba(34, 29, 25, 0.65)';\n      ctx.lineWidth = 2.5;\n      ctx.beginPath();\n      if (isH) {\n        ctx.moveTo(0, pos);\n        ctx.lineTo(S, pos + (rng() - 0.5) * 8);\n      } else {\n        ctx.moveTo(pos, 0);\n        ctx.lineTo(pos + (rng() - 0.5) * 8, S);\n      }\n      ctx.stroke();\n\n      hctx.strokeStyle = 'rgb(168, 168, 168)';\n      hctx.lineWidth = 3;\n      hctx.stroke();\n\n      const steps = 7 + Math.floor(rng() * 5);\n      for (let k = 0; k < steps; k++) {\n        const j = (k + 0.3 + rng() * 0.45) * (S / steps);\n        const rx = isH ? j : pos + (rng() - 0.5) * 14;\n        const ry = isH ? pos + (rng() - 0.5) * 14 : j;\n        ctx.fillStyle = '#604b3b';\n        ctx.beginPath();\n        ctx.arc(rx, ry, 2.2 + rng() * 1.4, 0, Math.PI * 2);\n        ctx.fill();\n        hctx.fillStyle = 'rgb(220, 220, 220)';\n        hctx.beginPath();\n        hctx.arc(rx, ry, 2.5, 0, Math.PI * 2);\n        hctx.fill();\n      }\n    }\n\n    // Oil drips & dark grime streaks\n    for (let i = 0; i < 38; i++) {\n      const dx = rng() * S;\n      const dy = rng() * (S * 0.75);\n      const len = 25 + rng() * 95;\n      ctx.strokeStyle = `rgba(26, 22, 18, ${0.22 + rng() * 0.25})`;\n      ctx.lineWidth = 1.5 + rng() * 3.5;\n      ctx.beginPath();\n      ctx.moveTo(dx, dy);\n      ctx.lineTo(dx + (rng() - 0.5) * 4, dy + len);\n      ctx.stroke();\n    }\n\n    // Lower sand & desert dust haze + scratches\n    const dustGrad = ctx.createLinearGradient(0, S * 0.45, 0, S);\n    dustGrad.addColorStop(0, 'rgba(139, 118, 89, 0)');\n    dustGrad.addColorStop(1, 'rgba(139, 118, 89, 0.38)');\n    ctx.fillStyle = dustGrad;\n    ctx.fillRect(0, S * 0.45, S, S * 0.55);\n\n    for (let i = 0; i < 80; i++) {\n      const sx = rng() * S;\n      const sy = rng() * S;\n      const ang = rng() * Math.PI;\n      const l = 8 + rng() * 26;\n      ctx.strokeStyle = `rgba(148, 138, 124, ${0.14 + rng() * 0.16})`;\n      ctx.lineWidth = 1;\n      ctx.beginPath();\n      ctx.moveTo(sx, sy);\n      ctx.lineTo(sx + Math.cos(ang) * l, sy + Math.sin(ang) * l);\n      ctx.stroke();\n      hctx.strokeStyle = 'rgb(88, 88, 88)';\n      hctx.beginPath();\n      hctx.moveTo(sx, sy);\n      hctx.lineTo(sx + Math.cos(ang) * l, sy + Math.sin(ang) * l);\n      hctx.stroke();\n    }\n\n    // Fine grit noise\n    for (let i = 0; i < 2400; i++) {\n      const nx = rng() * S;\n      const ny = rng() * S;\n      const bright = rng() > 0.5 ? 160 : 35;\n      ctx.fillStyle = `rgba(${bright}, ${bright - 8}, ${bright - 15}, 0.08)`;\n      ctx.fillRect(nx, ny, 2, 2);\n      hctx.fillStyle = `rgba(${bright}, ${bright}, ${bright}, 0.12)`;\n      hctx.fillRect(nx, ny, 2, 2);\n    }\n\n    const map = finishColorTex(c, 1, 1);\n    const { normalMap, roughnessMap } = makeNormalAndRoughnessMaps(hc, 2.8, 0.78, 0.18);\n    return { map, normalMap, roughnessMap };\n  }\n\n  // Aged Oxidized Bronze Bell Texture: Warm dark bronze, green verdigris patina, black soot, pitting\n  function buildBellTextures() {\n    const S = 512;\n    const rng = makeRng(9091);\n    const { canvas: c, ctx } = createCanvas(S);\n    const { canvas: hc, ctx: hctx } = createCanvas(S);\n\n    const baseGrad = ctx.createLinearGradient(0, 0, 0, S);\n    baseGrad.addColorStop(0, '#5a4934');\n    baseGrad.addColorStop(0.45, '#6c573c');\n    baseGrad.addColorStop(0.82, '#5c4b36');\n    baseGrad.addColorStop(1, '#756044');\n    ctx.fillStyle = baseGrad;\n    ctx.fillRect(0, 0, S, S);\n    hctx.fillStyle = '#808080';\n    hctx.fillRect(0, 0, S, S);\n\n    // Turning / casting concentric rings\n    for (let y = 0; y < S; y += 6) {\n      ctx.fillStyle = `rgba(38, 30, 22, ${0.06 + rng() * 0.08})`;\n      ctx.fillRect(0, y, S, 2);\n      hctx.fillStyle = `rgba(${115 + Math.floor(rng() * 25)}, 128, 128, 0.35)`;\n      hctx.fillRect(0, y, S, 2);\n    }\n\n    // Verdigris chalky blue-green oxidation streaks & patches (stronger near crown & lower lip)\n    for (let i = 0; i < 85; i++) {\n      const vx = rng() * S;\n      const vy = rng() < 0.55 ? rng() * S * 0.45 : S * 0.55 + rng() * S * 0.4;\n      const rx = 10 + rng() * 34;\n      const ry = 18 + rng() * 58;\n      const g = ctx.createRadialGradient(vx, vy, 2, vx, vy, Math.max(rx, ry));\n      g.addColorStop(0, `rgba(82, 114, 93, ${0.32 + rng() * 0.35})`);\n      g.addColorStop(0.65, `rgba(68, 94, 78, 0.18)`);\n      g.addColorStop(1, 'rgba(92, 74, 52, 0)');\n      ctx.fillStyle = g;\n      ctx.beginPath();\n      ctx.ellipse(vx, vy, rx, ry, 0, 0, Math.PI * 2);\n      ctx.fill();\n\n      hctx.fillStyle = 'rgba(105, 105, 105, 0.2)';\n      hctx.beginPath();\n      hctx.arc(vx, vy, rx * 0.6, 0, Math.PI * 2);\n      hctx.fill();\n    }\n\n    // Dark soot & rain-wash vertical streaks\n    for (let i = 0; i < 55; i++) {\n      const sx = rng() * S;\n      const sy = rng() * S * 0.3;\n      const sh = 90 + rng() * 240;\n      ctx.strokeStyle = `rgba(30, 25, 20, ${0.18 + rng() * 0.24})`;\n      ctx.lineWidth = 2 + rng() * 5;\n      ctx.beginPath();\n      ctx.moveTo(sx, sy);\n      ctx.lineTo(sx + (rng() - 0.5) * 6, sy + sh);\n      ctx.stroke();\n    }\n\n    // Pitting & dents\n    for (let i = 0; i < 900; i++) {\n      const px = rng() * S;\n      const py = rng() * S;\n      const r = 0.8 + rng() * 2.2;\n      ctx.fillStyle = 'rgba(34, 27, 20, 0.16)';\n      ctx.fillRect(px, py, r, r);\n      hctx.fillStyle = 'rgb(70, 70, 70)';\n      hctx.fillRect(px, py, r, r);\n    }\n\n    const map = finishColorTex(c, 1, 1);\n    const { normalMap, roughnessMap } = makeNormalAndRoughnessMaps(hc, 2.3, 0.70, 0.18);\n    return { map, normalMap, roughnessMap };\n  }\n\n  // Desaturated Faded Ochre Warning Plate Texture (~45% reduced saturation + peeled rust edges)\n  function buildOchreTextures() {\n    const S = 512;\n    const rng = makeRng(3317);\n    const { canvas: c, ctx } = createCanvas(S);\n    const { canvas: hc, ctx: hctx } = createCanvas(S);\n\n    ctx.fillStyle = '#9e7c38';\n    ctx.fillRect(0, 0, S, S);\n    hctx.fillStyle = '#808080';\n    hctx.fillRect(0, 0, S, S);\n\n    // Chipped dark rust perimeter & blotches\n    ctx.strokeStyle = '#4e3525';\n    ctx.lineWidth = 24;\n    ctx.strokeRect(0, 0, S, S);\n    for (let i = 0; i < 52; i++) {\n      const rx = rng() * S;\n      const ry = rng() * S;\n      const rr = 10 + rng() * 34;\n      ctx.fillStyle = `rgba(78, 52, 34, ${0.28 + rng() * 0.42})`;\n      ctx.beginPath();\n      ctx.arc(rx, ry, rr, 0, Math.PI * 2);\n      ctx.fill();\n      hctx.fillStyle = 'rgb(96, 96, 96)';\n      hctx.beginPath();\n      hctx.arc(rx, ry, rr, 0, Math.PI * 2);\n      hctx.fill();\n    }\n\n    // Grime & sun fade\n    for (let i = 0; i < 40; i++) {\n      const gx = rng() * S;\n      ctx.strokeStyle = 'rgba(40, 32, 24, 0.24)';\n      ctx.lineWidth = 2 + rng() * 4;\n      ctx.beginPath();\n      ctx.moveTo(gx, 0);\n      ctx.lineTo(gx + (rng() - 0.5) * 10, S);\n      ctx.stroke();\n    }\n\n    const map = finishColorTex(c, 1, 1);\n    const { normalMap, roughnessMap } = makeNormalAndRoughnessMaps(hc, 2.1, 0.80, 0.14);\n    return { map, normalMap, roughnessMap };\n  }\n\n  // Mud-caked Track Texture\n  function buildTrackTextures() {\n    const S = 512;\n    const rng = makeRng(7712);\n    const { canvas: c, ctx } = createCanvas(S);\n    const { canvas: hc, ctx: hctx } = createCanvas(S);\n\n    ctx.fillStyle = '#36302a';\n    ctx.fillRect(0, 0, S, S);\n    hctx.fillStyle = '#707070';\n    hctx.fillRect(0, 0, S, S);\n\n    for (let y = 0; y < S; y += 32) {\n      ctx.fillStyle = '#2b2622';\n      ctx.fillRect(0, y, S, 16);\n      ctx.fillStyle = 'rgba(130, 110, 82, 0.42)';\n      ctx.fillRect(0, y + 16, S, 16);\n\n      hctx.fillStyle = '#c8c8c8';\n      hctx.fillRect(0, y, S, 14);\n      hctx.fillStyle = '#555555';\n      hctx.fillRect(0, y + 14, S, 18);\n    }\n\n    for (let i = 0; i < 1600; i++) {\n      const px = rng() * S;\n      const py = rng() * S;\n      ctx.fillStyle = `rgba(138, 118, 90, ${0.15 + rng() * 0.25})`;\n      ctx.fillRect(px, py, 3, 3);\n    }\n\n    const map = finishColorTex(c, 2, 1);\n    const { normalMap, roughnessMap } = makeNormalAndRoughnessMaps(hc, 3.0, 0.86, 0.10);\n    return { map, normalMap, roughnessMap };\n  }\n\n  const armorT = buildArmorTextures();\n  const bellT = buildBellTextures();\n  const ochreT = buildOchreTextures();\n  const trackT = buildTrackTextures();\n\n  // ---------- 2. Wasteland Materials (Zero clearcoat glints, High Roughness, Zero Sci-Fi Emissive) ----------\n  const mats = {\n    armor: new THREE.MeshStandardMaterial({\n      map: armorT.map,\n      normalMap: armorT.normalMap,\n      normalScale: new THREE.Vector2(0.85, 0.85),\n      roughnessMap: armorT.roughnessMap,\n      roughness: 0.92,\n      metalness: 0.54,\n    }),\n    armorDark: new THREE.MeshStandardMaterial({\n      map: armorT.map,\n      normalMap: armorT.normalMap,\n      normalScale: new THREE.Vector2(0.7, 0.7),\n      color: '#9c9288',\n      roughness: 0.80,\n      metalness: 0.58,\n    }),\n    darkIron: new THREE.MeshStandardMaterial({\n      color: '#342f2a',\n      normalMap: armorT.normalMap,\n      normalScale: new THREE.Vector2(0.55, 0.55),\n      roughness: 0.74,\n      metalness: 0.64,\n    }),\n    wornSteel: new THREE.MeshStandardMaterial({\n      color: '#8e887f',\n      roughness: 0.38,\n      metalness: 0.80,\n    }),\n    rustPatch: new THREE.MeshStandardMaterial({\n      color: '#6e3f27',\n      normalMap: armorT.normalMap,\n      normalScale: new THREE.Vector2(0.95, 0.95),\n      roughness: 0.88,\n      metalness: 0.36,\n    }),\n    ochre: new THREE.MeshStandardMaterial({\n      map: ochreT.map,\n      normalMap: ochreT.normalMap,\n      normalScale: new THREE.Vector2(0.75, 0.75),\n      roughnessMap: ochreT.roughnessMap,\n      roughness: 0.92,\n      metalness: 0.32,\n    }),\n    bronzeBell: new THREE.MeshStandardMaterial({\n      map: bellT.map,\n      normalMap: bellT.normalMap,\n      normalScale: new THREE.Vector2(0.95, 0.95),\n      roughnessMap: bellT.roughnessMap,\n      roughness: 0.88,\n      metalness: 0.66,\n      side: THREE.DoubleSide,\n    }),\n    bronzeRelief: new THREE.MeshStandardMaterial({\n      map: bellT.map,\n      normalMap: bellT.normalMap,\n      normalScale: new THREE.Vector2(0.75, 0.75),\n      color: '#ab8e65',\n      roughness: 0.62,\n      metalness: 0.70,\n    }),\n    hornSteel: new THREE.MeshStandardMaterial({\n      color: '#736c62',\n      normalMap: armorT.normalMap,\n      normalScale: new THREE.Vector2(0.45, 0.45),\n      roughness: 0.64,\n      metalness: 0.62,\n      side: THREE.DoubleSide,\n    }),\n    track: new THREE.MeshStandardMaterial({\n      map: trackT.map,\n      normalMap: trackT.normalMap,\n      normalScale: new THREE.Vector2(1.0, 1.0),\n      roughnessMap: trackT.roughnessMap,\n      roughness: 0.95,\n      metalness: 0.42,\n    }),\n    rustDrum: new THREE.MeshStandardMaterial({\n      color: '#6b3c28',\n      normalMap: armorT.normalMap,\n      normalScale: new THREE.Vector2(0.85, 0.85),\n      roughness: 0.84,\n      metalness: 0.44,\n    }),\n    drumStripe: new THREE.MeshStandardMaterial({\n      color: '#8e7d5d',\n      roughness: 0.86,\n      metalness: 0.25,\n    }),\n    oliveCan: new THREE.MeshStandardMaterial({\n      color: '#4c523b',\n      normalMap: armorT.normalMap,\n      normalScale: new THREE.Vector2(0.55, 0.55),\n      roughness: 0.78,\n      metalness: 0.28,\n    }),\n    rubber: new THREE.MeshStandardMaterial({\n      color: '#22201d',\n      roughness: 0.90,\n      metalness: 0.08,\n    }),\n    canvasCloth: new THREE.MeshStandardMaterial({\n      color: '#7e715b',\n      roughness: 0.94,\n      metalness: 0.02,\n      side: THREE.DoubleSide,\n    }),\n    amberGlass: new THREE.MeshStandardMaterial({\n      color: '#d97706',\n      emissive: '#9a3412',\n      emissiveIntensity: 0.48,\n      roughness: 0.22,\n      metalness: 0.06,\n      transparent: true,\n      opacity: 0.72,\n      depthWrite: false,\n    }),\n    amberBulb: new THREE.MeshStandardMaterial({\n      color: '#fff4d6',\n      emissive: '#ff8c24',\n      emissiveIntensity: 2.35,\n      roughness: 0.2,\n      metalness: 0.1,\n    }),\n    tungstenLens: new THREE.MeshStandardMaterial({\n      color: '#e6d1ae',\n      emissive: '#cc8f44',\n      emissiveIntensity: 0.52,\n      roughness: 0.35,\n      metalness: 0.1,\n    }),\n  };\n\n  // Soft radial multi-lobe smoke sprite texture (zero hard sphere circles!)\n  const smokeTex = (() => {\n    const { canvas: sc, ctx: sctx } = createCanvas(128);\n    sctx.clearRect(0, 0, 128, 128);\n    const lobes = [[64, 64, 56, 0.48], [48, 52, 34, 0.34], [78, 58, 32, 0.32], [60, 76, 36, 0.30]];\n    for (const [lx, ly, lr, alpha] of lobes) {\n      const g = sctx.createRadialGradient(lx, ly, 2, lx, ly, lr);\n      g.addColorStop(0, `rgba(215, 206, 195, ${alpha})`);\n      g.addColorStop(0.5, `rgba(170, 160, 148, ${alpha * 0.42})`);\n      g.addColorStop(1, 'rgba(170, 160, 148, 0)');\n      sctx.fillStyle = g;\n      sctx.beginPath();\n      sctx.arc(lx, ly, lr, 0, Math.PI * 2);\n      sctx.fill();\n    }\n    return new THREE.CanvasTexture(sc);\n  })();\n\n  // ---------- 3. Geometry & Assembly Helpers ----------\n  function normalizeExtrudeUVs(geo) {\n    geo.computeBoundingBox();\n    const bb = geo.boundingBox;\n    const size = new THREE.Vector3();\n    bb.getSize(size);\n    const pos = geo.attributes.position;\n    const norm = geo.attributes.normal;\n    const uv = geo.attributes.uv;\n    if (!pos || !uv) return geo;\n\n    for (let i = 0; i < pos.count; i++) {\n      const x = (pos.getX(i) - bb.min.x) / (size.x || 1);\n      const y = (pos.getY(i) - bb.min.y) / (size.y || 1);\n      const z = (pos.getZ(i) - bb.min.z) / (size.z || 1);\n      const nx = norm ? Math.abs(norm.getX(i)) : 0;\n      const ny = norm ? Math.abs(norm.getY(i)) : 0;\n      const nz = norm ? Math.abs(norm.getZ(i)) : 1;\n      if (nx >= ny && nx >= nz) uv.setXY(i, z, y);\n      else if (ny >= nx && ny >= nz) uv.setXY(i, x, z);\n      else uv.setXY(i, x, y);\n    }\n    uv.needsUpdate = true;\n    return geo;\n  }\n\n  function addMesh(parent, geo, mat, optsM = {}) {\n    const m = new THREE.Mesh(geo, mat);\n    if (optsM.pos) m.position.set(optsM.pos[0], optsM.pos[1], optsM.pos[2]);\n    if (optsM.rot) m.rotation.set(optsM.rot[0], optsM.rot[1], optsM.rot[2]);\n    if (optsM.scale) m.scale.set(optsM.scale[0], optsM.scale[1], optsM.scale[2]);\n    m.castShadow = optsM.castShadow !== undefined ? optsM.castShadow : true;\n    m.receiveShadow = optsM.receiveShadow !== undefined ? optsM.receiveShadow : true;\n    if (optsM.skipWireframe) m.userData.skipWireframe = true;\n    parent.add(m);\n    return m;\n  }\n\n  function addBox(parent, w, h, d, mat, pos, rot, bevel = true, castShadow = true) {\n    const geo = bevel && w > 0.08 && h > 0.08 && d > 0.08\n      ? new RoundedBoxGeometry(w, h, d, 2, Math.min(0.035, Math.min(w, h, d) * 0.14))\n      : new THREE.BoxGeometry(w, h, d);\n    return addMesh(parent, geo, mat, { pos, rot, castShadow });\n  }\n\n  function addCyl(parent, rt, rb, h, mat, pos, rot, seg = 16, castShadow = true) {\n    return addMesh(parent, new THREE.CylinderGeometry(rt, rb, h, seg), mat, { pos, rot, castShadow });\n  }\n\n  function addBetween(parent, pA, pB, radius, mat, seg = 12, castShadow = true) {\n    const a = new THREE.Vector3(...pA);\n    const b = new THREE.Vector3(...pB);\n    const dir = new THREE.Vector3().subVectors(b, a);\n    const len = dir.length();\n    if (len < 1e-4) return null;\n    const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);\n    const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, len, seg), mat);\n    m.position.copy(mid);\n    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());\n    m.castShadow = castShadow;\n    m.receiveShadow = true;\n    parent.add(m);\n    return m;\n  }\n\n  function addTube(parent, points, radius, mat, seg = 18, radSeg = 8, castShadow = false) {\n    const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));\n    const geo = new THREE.TubeGeometry(curve, seg, radius, radSeg, false);\n    return addMesh(parent, geo, mat, { castShadow });\n  }\n\n  function addRivetCluster(parent, pts, radius = 0.024, mat = mats.darkIron) {\n    const geo = new THREE.CylinderGeometry(radius, radius, 0.025, 6);\n    for (const [x, y, z, rx = Math.PI / 2, ry = 0, rz = 0] of pts) {\n      addMesh(parent, geo, mat, { pos: [x, y, z], rot: [rx, ry, rz], castShadow: false });\n    }\n  }\n\n  // Forged U-shackle + clevis pin + eye lug (eliminates primitive chain intersections)\n  function buildShackle(parent, pos, rot = [0, 0, 0], scale = 1.0, mat = mats.darkIron) {\n    const g = new THREE.Group();\n    g.position.set(pos[0], pos[1], pos[2]);\n    g.rotation.set(rot[0], rot[1], rot[2]);\n    g.scale.setScalar(scale);\n\n    // Welded base lug ear\n    addBox(g, 0.14, 0.12, 0.07, mat, [0, -0.05, 0], null, true, false);\n    // U-bow\n    addMesh(g, new THREE.TorusGeometry(0.085, 0.026, 8, 16, Math.PI), mat, {\n      pos: [0, 0.06, 0],\n      rot: [0, 0, 0],\n      castShadow: false,\n    });\n    addCyl(g, 0.026, 0.026, 0.11, mat, [-0.085, 0.01, 0], null, 8, false);\n    addCyl(g, 0.026, 0.026, 0.11, mat, [0.085, 0.01, 0], null, 8, false);\n    // Clevis bolt + nut\n    addCyl(g, 0.024, 0.024, 0.25, mats.wornSteel, [0, -0.025, 0], [0, 0, Math.PI / 2], 8, false);\n    addCyl(g, 0.04, 0.04, 0.035, mats.darkIron, [-0.115, -0.025, 0], [0, 0, Math.PI / 2], 6, false);\n    addCyl(g, 0.04, 0.04, 0.035, mats.darkIron, [0.115, -0.025, 0], [0, 0, Math.PI / 2], 6, false);\n\n    parent.add(g);\n    return g;\n  }\n\n  // Interlocked alternating 0°/90° oval chain run with optional natural catenary sag\n  function buildChainRun(parent, pA, pB, linkCount, linkW = 0.095, wireR = 0.024, sag = 0.0, mat = mats.darkIron) {\n    const g = new THREE.Group();\n    const a = new THREE.Vector3(...pA);\n    const b = new THREE.Vector3(...pB);\n    const linkGeo = new THREE.TorusGeometry(linkW * 0.55, wireR, 8, 14);\n    const upRef = new THREE.Vector3(0, 1, 0);\n\n    for (let i = 0; i < linkCount; i++) {\n      const t = (i + 0.5) / linkCount;\n      const p = new THREE.Vector3().lerpVectors(a, b, t);\n      p.y -= sag * 4 * t * (1 - t);\n\n      const tNext = Math.min(1, t + 0.04);\n      const tPrev = Math.max(0, t - 0.04);\n      const pN = new THREE.Vector3().lerpVectors(a, b, tNext);\n      pN.y -= sag * 4 * tNext * (1 - tNext);\n      const pP = new THREE.Vector3().lerpVectors(a, b, tPrev);\n      pP.y -= sag * 4 * tPrev * (1 - tPrev);\n      const tangent = new THREE.Vector3().subVectors(pN, pP).normalize();\n\n      const m = new THREE.Mesh(linkGeo, mat);\n      m.position.copy(p);\n      m.quaternion.setFromUnitVectors(upRef, tangent);\n      m.rotateY((i % 2) * (Math.PI / 2));\n      m.scale.set(0.78, 1.38, 1.0);\n      m.castShadow = false;\n      m.receiveShadow = true;\n      g.add(m);\n    }\n\n    parent.add(g);\n    return g;\n  }\n\n  function buildJerrycan(parent, pos, rot = [0, 0, 0]) {\n    const g = new THREE.Group();\n    g.position.set(pos[0], pos[1], pos[2]);\n    g.rotation.set(rot[0], rot[1], rot[2]);\n    addBox(g, 0.18, 0.44, 0.32, mats.oliveCan, [0, 0.22, 0], null, true, false);\n    // Embossed X-ribbing\n    addBox(g, 0.195, 0.24, 0.032, mats.darkIron, [0, 0.22, 0], [Math.PI / 4, 0, 0], false, false);\n    addBox(g, 0.195, 0.24, 0.032, mats.darkIron, [0, 0.22, 0], [-Math.PI / 4, 0, 0], false, false);\n    // Cap + handle\n    addCyl(g, 0.025, 0.025, 0.04, mats.darkIron, [0, 0.46, 0.10], null, 8, false);\n    addBox(g, 0.04, 0.035, 0.18, mats.oliveCan, [0, 0.455, -0.04], null, false, false);\n    parent.add(g);\n    return g;\n  }\n\n  function buildSpotlight(parent, pos, yaw = 0) {\n    const g = new THREE.Group();\n    g.position.set(pos[0], pos[1], pos[2]);\n    g.rotation.y = yaw;\n    addBox(g, 0.24, 0.05, 0.20, mats.darkIron, [0, 0.025, 0], null, true, false);\n    addBox(g, 0.28, 0.18, 0.04, mats.darkIron, [0, 0.14, -0.02], null, true, false);\n    addCyl(g, 0.13, 0.10, 0.22, mats.armorDark, [0, 0.20, 0.02], [Math.PI / 2, 0, 0], 14, false);\n    addCyl(g, 0.11, 0.11, 0.02, mats.tungstenLens, [0, 0.20, 0.13], [Math.PI / 2, 0, 0], 14, false);\n    // Protective grille bars\n    for (let k = -0.07; k <= 0.071; k += 0.07) {\n      addBox(g, 0.24, 0.015, 0.015, mats.darkIron, [0, 0.20 + k, 0.145], null, false, false);\n      addBox(g, 0.015, 0.24, 0.015, mats.darkIron, [k, 0.20, 0.145], null, false, false);\n    }\n    parent.add(g);\n    return g;\n  }\n\n  function buildPatchPlate(parent, w, h, d, pos, rot, rivets = 4) {\n    const g = new THREE.Group();\n    g.position.set(pos[0], pos[1], pos[2]);\n    g.rotation.set(rot[0], rot[1], rot[2]);\n    addBox(g, w, h, d, mats.rustPatch, [0, 0, 0], null, true, false);\n    const pts = [];\n    for (let i = 0; i < rivets; i++) {\n      const side = i % 2 === 0 ? -1 : 1;\n      const sideY = i < 2 ? -1 : 1;\n      pts.push([side * (w * 0.36), sideY * (h * 0.36), d * 0.52]);\n    }\n    addRivetCluster(g, pts, 0.022, mats.darkIron);\n    parent.add(g);\n    return g;\n  }\n\n  // ---------- 4. Root Hierarchy & 20 Blueprint Parts Registration ----------\n  const root = new THREE.Group();\n  root.name = 'WastelandMobileBellGantry';\n\n  // Collinear pendulum pivot centered at trolley sheave cross-axle (0, 5.42, 0)\n  const swingGroup = new THREE.Group();\n  swingGroup.position.set(0, 5.42, 0);\n  swingGroup.name = 'SwingPivotGroup';\n  root.add(swingGroup);\n\n  const parts = {};\n  const partOrder = [];\n  function registerPart(id, labelZh, labelEn, basePos, explodedOffset, parent = root) {\n    const g = new THREE.Group();\n    g.name = id;\n    g.position.set(basePos[0], basePos[1], basePos[2]);\n    parent.add(g);\n    const info = {\n      id,\n      labelZh,\n      labelEn,\n      group: g,\n      basePos: new THREE.Vector3(...basePos),\n      explodedOffset: new THREE.Vector3(...explodedOffset),\n    };\n    parts[id] = info;\n    partOrder.push(info);\n    return g;\n  }\n\n  // ========== PART 01: Rotating Hazard Beacon (頂部旋轉警示燈) ==========\n  const p01 = registerPart('Part01_RotatingHazardBeacon', '頂部旋轉警示燈及防護罩', 'Rotating Hazard Beacon', [0, 0, 0], [0, 5.80, 0]);\n  addCyl(p01, 0.56, 0.66, 0.12, mats.darkIron, [0, 7.24, 0], null, 20);\n  addCyl(p01, 0.44, 0.56, 0.44, mats.armor, [0, 7.51, 0], null, 20);\n  addCyl(p01, 0.47, 0.47, 0.08, mats.darkIron, [0, 7.75, 0], null, 20);\n  addCyl(p01, 0.36, 0.36, 0.56, mats.amberGlass, [0, 8.06, 0], null, 20, false);\n  addMesh(p01, new THREE.SphereGeometry(0.36, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), mats.amberGlass, {\n    pos: [0, 8.34, 0],\n    castShadow: false,\n  });\n  // Internal rotating reflector & halogen filament\n  const beaconSpinner = new THREE.Group();\n  beaconSpinner.position.set(0, 8.08, 0);\n  p01.add(beaconSpinner);\n  addCyl(beaconSpinner, 0.14, 0.18, 0.36, mats.darkIron, [0, -0.08, 0], null, 12, false);\n  addMesh(beaconSpinner, new THREE.SphereGeometry(0.12, 14, 12), mats.amberBulb, { pos: [0, 0.10, 0], castShadow: false });\n  addMesh(beaconSpinner, new THREE.CylinderGeometry(0.24, 0.24, 0.28, 14, 1, true, -0.8, 1.6), mats.wornSteel, {\n    pos: [0, 0.08, 0],\n    castShadow: false,\n  });\n  // 6-rib + 3-hoop rusted protective wire cage\n  for (let i = 0; i < 6; i++) {\n    const a = (i / 6) * Math.PI * 2;\n    const pts = [];\n    for (let s = 0; s <= 10; s++) {\n      const f = s / 10;\n      if (f < 0.58) {\n        const y = 7.77 + (f / 0.58) * 0.58;\n        pts.push([Math.cos(a) * 0.45, y, Math.sin(a) * 0.45]);\n      } else {\n        const ang = ((f - 0.58) / 0.42) * (Math.PI * 0.5);\n        const r = Math.cos(ang) * 0.45;\n        const y = 8.35 + Math.sin(ang) * 0.38;\n        pts.push([Math.cos(a) * r, y, Math.sin(a) * r]);\n      }\n    }\n    addTube(p01, pts, 0.018, mats.rustPatch, 14, 6, false);\n  }\n  [7.90, 8.20, 8.48].forEach((hy, idx) => {\n    const r = idx === 2 ? 0.38 : 0.45;\n    addMesh(p01, new THREE.TorusGeometry(r, 0.017, 6, 22), mats.rustPatch, {\n      pos: [0, hy, 0],\n      rot: [Math.PI / 2, 0, 0],\n      castShadow: false,\n    });\n  });\n\n  // ========== PART 02: Loudspeaker Horns (擴音喇叭組 — 8 horns: 4 Front +Z, 4 Rear -Z) ==========\n  const p02 = registerPart('Part02_LoudspeakerHorns', '擴音喇叭組', 'Loudspeaker Horns', [0, 0, 0], [0, 4.95, 0.80]);\n  const hornCurve = [\n    new THREE.Vector2(0.06, 0.0),\n    new THREE.Vector2(0.08, 0.22),\n    new THREE.Vector2(0.11, 0.36),\n    new THREE.Vector2(0.19, 0.50),\n    new THREE.Vector2(0.34, 0.66),\n    new THREE.Vector2(0.35, 0.68),\n    new THREE.Vector2(0.32, 0.68),\n    new THREE.Vector2(0.16, 0.48),\n    new THREE.Vector2(0.07, 0.28),\n  ];\n  const hornLatheGeo = new THREE.LatheGeometry(hornCurve, 20);\n  hornLatheGeo.rotateX(Math.PI / 2);\n\n  for (const dirZ of [1, -1]) {\n    for (const [hx, splay] of [[-2.62, 0.22], [-1.52, 0.06], [1.52, -0.06], [2.62, -0.22]]) {\n      const hg = new THREE.Group();\n      hg.position.set(hx, 7.18, dirZ * 0.58);\n      hg.rotation.y = (dirZ > 0 ? 0 : Math.PI) + dirZ * splay;\n      p02.add(hg);\n\n      // Pedestal base & yoke\n      addBox(hg, 0.24, 0.05, 0.24, mats.darkIron, [0, 0.025, 0], null, true, false);\n      addBox(hg, 0.26, 0.46, 0.08, mats.darkIron, [0, 0.26, -0.02], null, true, false);\n      // Horn bell overhanging front/rear girder edge + driver + internal phase cone\n      addMesh(hg, hornLatheGeo, mats.hornSteel, { pos: [0, 0.54, -0.14] });\n      addCyl(hg, 0.11, 0.09, 0.26, mats.armorDark, [0, 0.54, -0.18], [Math.PI / 2, 0, 0], 14, false);\n      addMesh(hg, new THREE.ConeGeometry(0.075, 0.26, 12), mats.darkIron, {\n        pos: [0, 0.54, 0.28],\n        rot: [Math.PI / 2, 0, 0],\n        castShadow: false,\n      });\n      // Power cable descending into deck junction box\n      addTube(hg, [[0, 0.44, -0.22], [0.06, 0.26, -0.28], [0.08, 0.02, -0.16]], 0.016, mats.rubber, 8, 6, false);\n      addBox(hg, 0.10, 0.06, 0.10, mats.darkIron, [0.08, 0.03, -0.16], null, false, false);\n    }\n  }\n\n  // ========== PART 03: Comms Antenna Masts, Pennants, Spotlights & Upper Vents ==========\n  const p03 = registerPart('Part03_CommsAntennaMasts', '通信天線與天線桅杆', 'Comms Antenna Masts', [0, 0, 0], [0, 4.75, -0.70]);\n  // Viewer-Left (-X) Cross-Dipole Antenna Mast + Guy Wires + 2 small pennants\n  addCyl(p03, 0.06, 0.11, 0.22, mats.darkIron, [-5.45, 7.29, 0], null, 10, false);\n  addCyl(p03, 0.024, 0.042, 1.95, mats.darkIron, [-5.45, 8.26, 0], null, 8, false);\n  addBox(p03, 0.72, 0.024, 0.024, mats.darkIron, [-5.45, 8.95, 0], null, false, false);\n  addBox(p03, 0.024, 0.024, 0.56, mats.darkIron, [-5.45, 8.80, 0], null, false, false);\n  addBetween(p03, [-5.45, 8.82, 0], [-5.95, 7.20, 0.42], 0.008, mats.darkIron, 6, false);\n  addBetween(p03, [-5.45, 8.82, 0], [-4.95, 7.20, 0.42], 0.008, mats.darkIron, 6, false);\n  addBetween(p03, [-5.45, 8.82, 0], [-5.45, 7.20, -0.52], 0.008, mats.darkIron, 6, false);\n  // Small guy-wire cloth pennants on left mast\n  const miniFlagGeo = new THREE.PlaneGeometry(0.24, 0.12, 4, 2);\n  addMesh(p03, miniFlagGeo, mats.canvasCloth, { pos: [-5.72, 8.22, 0.21], rot: [0, 0.3, -0.2], castShadow: false });\n  addMesh(p03, miniFlagGeo, mats.canvasCloth, { pos: [-5.84, 7.78, 0.30], rot: [0, -0.2, -0.15], castShadow: false });\n\n  // Viewer-Right (+X) Tall Whip Mast + Swallowtail Pennant Flag\n  addCyl(p03, 0.06, 0.11, 0.22, mats.darkIron, [5.45, 7.29, 0], null, 10, false);\n  addCyl(p03, 0.022, 0.044, 2.28, mats.darkIron, [5.45, 8.42, 0], null, 8, false);\n  addBetween(p03, [5.45, 8.92, 0], [5.95, 7.20, 0.42], 0.008, mats.darkIron, 6, false);\n  addBetween(p03, [5.45, 8.92, 0], [4.95, 7.20, 0.42], 0.008, mats.darkIron, 6, false);\n  addBetween(p03, [5.45, 8.92, 0], [5.45, 7.20, -0.52], 0.008, mats.darkIron, 6, false);\n  const flagGeo = new THREE.PlaneGeometry(0.58, 0.20, 8, 3);\n  flagGeo.translate(0.29, 0, 0);\n  const flagMesh = addMesh(p03, flagGeo, mats.canvasCloth, { pos: [5.46, 9.18, 0], castShadow: false });\n\n  // 4 Upper Deck Wire-Caged Spotlights + Curved Vent Stacks\n  buildSpotlight(p03, [-5.88, 7.18, 0.56], 0.18);\n  buildSpotlight(p03, [-4.86, 7.18, 0.56], -0.10);\n  buildSpotlight(p03, [4.86, 7.18, 0.56], 0.12);\n  buildSpotlight(p03, [5.88, 7.18, 0.56], -0.18);\n  for (const [vx, dirX] of [[-3.75, -1], [3.75, 1], [4.32, 1], [-4.32, -1]]) {\n    addTube(p03, [[vx, 7.18, -0.18], [vx, 7.75, -0.18], [vx + dirX * 0.18, 7.90, -0.18]], 0.085, mats.armorDark, 10, 10, false);\n    addCyl(p03, 0.11, 0.11, 0.08, mats.darkIron, [vx, 7.22, -0.18], null, 12, false);\n  }\n\n  // ========== PART 04: Upper Service Catwalk & Handrails (頂部檢修走道與護欄) ==========\n  const p04 = registerPart('Part04_UpperServiceCatwalk', '頂部檢修走道與護欄', 'Upper Service Catwalk', [0, 0, 0], [0, 3.75, 1.55]);\n  // Perimeter catwalk deck planks around beam (beam sits in z ∈ [-0.88, +0.88], catwalk extends to z = ±1.42)\n  addBox(p04, 12.68, 0.08, 0.56, mats.darkIron, [0, 6.12, 1.14]); // Front walkway\n  addBox(p04, 12.68, 0.08, 0.56, mats.darkIron, [0, 6.12, -1.14]); // Rear walkway\n  addBox(p04, 0.34, 0.08, 1.78, mats.darkIron, [-6.17, 6.12, 0]); // Left wrap\n  addBox(p04, 0.34, 0.08, 1.78, mats.darkIron, [6.17, 6.12, 0]); // Right wrap\n  // Toe-boards & under-gusset brackets\n  addBox(p04, 12.70, 0.12, 0.03, mats.armorDark, [0, 6.20, 1.41], null, false, false);\n  addBox(p04, 12.70, 0.12, 0.03, mats.armorDark, [0, 6.20, -1.41], null, false, false);\n  for (let bx = -5.7; bx <= 5.71; bx += 1.42) {\n    for (const sz of [1, -1]) {\n      addBetween(p04, [bx, 5.74, sz * 0.86], [bx, 6.10, sz * 1.38], 0.036, mats.darkIron, 8, false);\n      addCyl(p04, 0.025, 0.025, 0.72, mats.darkIron, [bx, 6.48, sz * 1.40], null, 8, false);\n    }\n  }\n  for (const sx of [-6.33, 6.33]) {\n    for (const sz of [-0.7, 0, 0.7]) {\n      addCyl(p04, 0.025, 0.025, 0.72, mats.darkIron, [sx, 6.48, sz], null, 8, false);\n    }\n  }\n  // 2-rail handrails (top y=6.84, mid y=6.50)\n  for (const ry of [6.50, 6.84]) {\n    addCyl(p04, 0.026, 0.026, 12.70, mats.armorDark, [0, ry, 1.40], [0, 0, Math.PI / 2], 8, false);\n    addCyl(p04, 0.026, 0.026, 12.70, mats.armorDark, [0, ry, -1.40], [0, 0, Math.PI / 2], 8, false);\n    addCyl(p04, 0.026, 0.026, 2.82, mats.armorDark, [-6.33, ry, 0], [Math.PI / 2, 0, 0], 8, false);\n    addCyl(p04, 0.026, 0.026, 2.82, mats.armorDark, [6.33, ry, 0], [Math.PI / 2, 0, 0], 8, false);\n  }\n  // Front-left (-X) vertical access ladder from catwalk up over deck edge\n  for (const lx of [-5.42, -5.06]) {\n    addCyl(p04, 0.024, 0.024, 1.42, mats.darkIron, [lx, 6.82, 1.42], null, 8, false);\n    addBetween(p04, [lx, 7.52, 1.42], [lx, 7.20, 0.85], 0.022, mats.darkIron, 8, false);\n  }\n  for (let ly = 6.26; ly <= 7.26; ly += 0.24) {\n    addCyl(p04, 0.018, 0.018, 0.36, mats.darkIron, [-5.24, ly, 1.42], [0, 0, Math.PI / 2], 8, false);\n  }\n  // Front-right (+X) strapped olive jerrycan rack on catwalk\n  addBox(p04, 0.92, 0.04, 0.44, mats.darkIron, [4.55, 6.16, 1.15], null, false, false);\n  addBox(p04, 0.94, 0.03, 0.025, mats.rustPatch, [4.55, 6.40, 1.36], null, false, false);\n  buildJerrycan(p04, [4.32, 6.18, 1.15], [0, Math.PI / 2, 0]);\n  buildJerrycan(p04, [4.76, 6.18, 1.15], [0, Math.PI / 2, 0]);\n\n  // ========== PART 05: Gantry Main Beam (箱型承重主桁架) ==========\n  const p05 = registerPart('Part05_GantryMainBeam', '箱型承重主桁架', 'Gantry Main Beam', [0, 0, 0], [0, 3.45, 0]);\n  addBox(p05, 12.24, 1.33, 1.76, mats.armor, [0, 6.515, 0]);\n  addBox(p05, 12.36, 0.13, 1.92, mats.darkIron, [0, 7.12, 0]);\n  addBox(p05, 12.36, 0.13, 1.92, mats.darkIron, [0, 5.91, 0]);\n  // Vertical web stiffeners & asymmetric patch plates\n  for (const sx of [-5.4, -3.95, -2.55, -1.25, 0, 1.25, 2.55, 3.95, 5.4]) {\n    addBox(p05, 0.10, 1.12, 1.82, mats.armorDark, [sx, 6.515, 0], null, true, false);\n  }\n  buildPatchPlate(p05, 1.35, 0.56, 0.05, [-0.55, 6.46, 0.90], [0, 0, -0.04], 6);\n  buildPatchPlate(p05, 1.15, 0.48, 0.05, [1.85, 6.56, 0.90], [0, 0, 0.05], 4);\n  buildPatchPlate(p05, 1.40, 0.52, 0.05, [0.35, 6.48, -0.90], [0, 0, 0.03], 6);\n  // Chipped desaturated ochre warning plates (Front +Z & Rear -Z)\n  for (const wx of [-3.25, 2.75]) {\n    for (const wz of [0.90, -0.90]) {\n      addBox(p05, 1.68, 0.36, 0.04, mats.ochre, [wx, 6.54, wz], null, true, false);\n      addRivetCluster(p05, [\n        [wx - 0.72, 6.66, wz + Math.sign(wz) * 0.025],\n        [wx + 0.72, 6.66, wz + Math.sign(wz) * 0.025],\n        [wx - 0.72, 6.42, wz + Math.sign(wz) * 0.025],\n        [wx + 0.72, 6.42, wz + Math.sign(wz) * 0.025],\n      ]);\n    }\n  }\n\n  // ========== PART 06: Trolley Crane Carriage & Grooved Sheaves (吊裝滑輪行車底座) ==========\n  const p06 = registerPart('Part06_TrolleyCraneCarriage', '吊裝滑輪行車底座', 'Trolley Crane Carriage', [0, 0, 0], [0, 2.60, 0]);\n  addBox(p06, 4.10, 0.22, 1.56, mats.darkIron, [0, 5.74, 0]);\n  // Hanging bolted trolley side cheek plates\n  for (const sx of [-1.82, -0.68, 0.68, 1.82]) {\n    addBox(p06, 0.16, 0.54, 1.16, mats.armorDark, [sx, 5.44, 0]);\n  }\n  // Outer desaturated-ochre axle bearing blocks\n  for (const bx of [-1.72, 1.72]) {\n    addBox(p06, 0.56, 0.48, 0.88, mats.ochre, [bx, 5.46, 0]);\n    addCyl(p06, 0.20, 0.20, 0.96, mats.darkIron, [bx, 5.42, 0], [Math.PI / 2, 0, 0], 14);\n  }\n  // Main horizontal sheave cross-axle\n  addCyl(p06, 0.13, 0.13, 4.28, mats.wornSteel, [0, 5.42, 0], [0, 0, Math.PI / 2], 18);\n  // Twin double-flanged grooved cast-iron chain sheaves at x = ±1.12\n  for (const sx of [-1.12, 1.12]) {\n    addCyl(p06, 0.42, 0.42, 0.06, mats.darkIron, [sx - 0.12, 5.42, 0], [0, 0, Math.PI / 2], 24);\n    addCyl(p06, 0.42, 0.42, 0.06, mats.darkIron, [sx + 0.12, 5.42, 0], [0, 0, Math.PI / 2], 24);\n    addCyl(p06, 0.30, 0.30, 0.20, mats.armor, [sx, 5.42, 0], [0, 0, Math.PI / 2], 24);\n    addCyl(p06, 0.19, 0.19, 0.32, mats.darkIron, [sx, 5.42, 0], [0, 0, Math.PI / 2], 16);\n  }\n\n  // ========== PART 07: Dead-Vertical Hoist Chains & Shackles (重型吊裝鍛造鏈條) ==========\n  // Child of swingGroup at (0, 5.42, 0) -> basePos = [0, -5.42, 0]\n  const p07 = registerPart('Part07_HoistChainsAndShackles', '重型吊裝鍛造鏈條', 'Hoist Chains & Shackles', [0, -5.42, 0], [0, 2.15, 0], swingGroup);\n  for (const cx of [-1.12, 1.12]) {\n    // Upper shackle ring wrapping sheave groove down to chain\n    buildShackle(p07, [cx, 5.06, 0], [0, 0, Math.PI], 1.15, mats.darkIron);\n    // Dead-vertical, taut chain (0% tilt, zero sideways bend)\n    buildChainRun(p07, [cx, 5.02, 0], [cx, 4.10, 0], 11, 0.105, 0.027, 0.0, mats.darkIron);\n    // Lower forged U-shackle + clevis pin joining top of Part08\n    buildShackle(p07, [cx, 4.05, 0], [0, 0, 0], 1.25, mats.darkIron);\n  }\n\n  // ========== PART 08: Bell Mounting Frame & Shock Absorber (吊鐘安裝鋼架與減震器) ==========\n  const p08 = registerPart('Part08_BellMountingFrame', '吊鐘安裝鋼架與減震器', 'Bell Mounting Frame', [0, -5.42, 0], [0, 1.68, 0], swingGroup);\n  // Horizontal box-channel yoke beam extending to x=+1.54 for striker pivot arm\n  addBox(p08, 3.12, 0.24, 0.68, mats.armorDark, [0.02, 3.88, 0]);\n  addBox(p08, 3.16, 0.05, 0.74, mats.darkIron, [0.02, 4.00, 0]);\n  addBox(p08, 3.16, 0.05, 0.74, mats.darkIron, [0.02, 3.76, 0]);\n  // Central shock-absorber saddle + elastomer spring damper turret\n  addBox(p08, 0.76, 0.34, 0.78, mats.darkIron, [0, 4.16, 0]);\n  addCyl(p08, 0.19, 0.21, 0.28, mats.rubber, [0, 4.30, 0], null, 16);\n  addCyl(p08, 0.24, 0.24, 0.08, mats.ochre, [0, 4.44, 0], null, 16);\n  // Crown suspension yoke pin down to bell top\n  addBox(p08, 0.56, 0.24, 0.52, mats.darkIron, [0, 3.66, 0]);\n  addCyl(p08, 0.075, 0.075, 0.62, mats.wornSteel, [0, 3.66, 0], [Math.PI / 2, 0, 0], 12);\n  // Outer stabilizer chain lugs at x = ±1.48\n  for (const lx of [-1.48, 1.48]) {\n    addBox(p08, 0.14, 0.16, 0.22, mats.darkIron, [lx, 3.92, 0], null, true, false);\n  }\n  // Striker actuator mounting bracket on top +X side\n  addBox(p08, 0.24, 0.28, 0.30, mats.darkIron, [0.46, 4.14, 0], null, true, false);\n\n  // ========== PART 09: Giant Weathered Bronze Bell (巨型青銅吊鐘主體) ==========\n  const p09 = registerPart('Part09_GiantBronzeBell', '巨型青銅吊鐘主體', 'Giant Bronze Bell', [0, -5.42, 0], [0, 0.65, 0], swingGroup);\n  const bellCrownPivot = new THREE.Group();\n  bellCrownPivot.position.set(0, 3.70, 0);\n  p09.add(bellCrownPivot);\n\n  // Bell profile anchored at local y = 0 (world 3.70) down to lip y = -2.22 (world y = 1.48m clear ground height!)\n  const bellProfile = [\n    new THREE.Vector2(0.01, -0.02),\n    new THREE.Vector2(0.56, -0.02),\n    new THREE.Vector2(0.76, -0.14),\n    new THREE.Vector2(0.84, -0.40),\n    new THREE.Vector2(0.90, -0.82),\n    new THREE.Vector2(0.96, -1.24),\n    new THREE.Vector2(1.06, -1.64),\n    new THREE.Vector2(1.22, -1.96),\n    new THREE.Vector2(1.36, -2.14),\n    new THREE.Vector2(1.36, -2.22), // Lip at world y = 1.48!\n    new THREE.Vector2(1.20, -2.22),\n    new THREE.Vector2(1.09, -1.96),\n    new THREE.Vector2(0.92, -1.56),\n    new THREE.Vector2(0.81, -0.90),\n    new THREE.Vector2(0.70, -0.32),\n    new THREE.Vector2(0.46, -0.16),\n    new THREE.Vector2(0.01, -0.16),\n  ];\n  const bellGeo = new THREE.LatheGeometry(bellProfile, 56);\n  addMesh(bellCrownPivot, bellGeo, mats.bronzeBell);\n\n  // Cast crown suspension cannon lugs\n  addBox(bellCrownPivot, 0.36, 0.24, 0.22, mats.bronzeBell, [0, 0.04, 0]);\n  addMesh(bellCrownPivot, new THREE.TorusGeometry(0.18, 0.055, 10, 18), mats.bronzeBell, { pos: [-0.22, -0.02, 0] });\n  addMesh(bellCrownPivot, new THREE.TorusGeometry(0.18, 0.055, 10, 18), mats.bronzeBell, { pos: [0.22, -0.02, 0] });\n\n  // Horizontal ornamental cast moulding ribs\n  for (const [ry, rr] of [[-0.22, 0.80], [-0.46, 0.86], [-1.52, 1.03], [-1.92, 1.22]]) {\n    addMesh(bellCrownPivot, new THREE.TorusGeometry(rr, 0.032, 8, 52), mats.bronzeBell, {\n      pos: [0, ry, 0],\n      rot: [Math.PI / 2, 0, 0],\n      castShadow: false,\n    });\n  }\n\n  // Bold same-family weathered cast-bronze Latin Cross relief on oxidized shadow recess (+Z and -Z)\n  for (const sz of [1, -1]) {\n    const cg = new THREE.Group();\n    cg.position.set(0, -1.06, sz * 0.99);\n    cg.rotation.x = sz * -0.17;\n    bellCrownPivot.add(cg);\n    addBox(cg, 0.24, 0.96, 0.08, mats.darkIron, [0, 0, 0], null, true, false);\n    addBox(cg, 0.64, 0.24, 0.08, mats.darkIron, [0, 0.16, 0], null, true, false);\n    addBox(cg, 0.18, 0.90, 0.13, mats.bronzeRelief, [0, 0, sz * 0.03], null, true, false);\n    addBox(cg, 0.56, 0.18, 0.13, mats.bronzeRelief, [0, 0.16, sz * 0.03], null, true, false);\n  }\n\n  // Deep visible jagged crack fissure & chipped V-notch on lower +Z sound-bow rim\n  const crackGroup = new THREE.Group();\n  crackGroup.position.set(0.30, -1.94, 1.24);\n  crackGroup.rotation.set(-0.46, 0.24, 0);\n  bellCrownPivot.add(crackGroup);\n  addBox(crackGroup, 0.065, 0.40, 0.12, mats.darkIron, [0, 0.10, 0], [0, 0, -0.20], false, false);\n  addBox(crackGroup, 0.055, 0.34, 0.12, mats.darkIron, [0.08, -0.14, 0.02], [0, 0, 0.25], false, false);\n  addBox(crackGroup, 0.14, 0.045, 0.12, mats.darkIron, [-0.05, 0.24, -0.02], [0, 0, 0.35], false, false);\n  addBox(crackGroup, 0.14, 0.11, 0.14, mats.darkIron, [0.11, -0.27, 0.04], [0, 0, 0.18], false, false);\n\n  // ========== PART 10: Internal Heavy Forged Clapper (內部重型鐘舌 — protrudes clearly below y=1.48) ==========\n  const p10 = registerPart('Part10_InternalClapper', '內部重型鐘舌', 'Internal Clapper', [0, -5.42, 0], [0, -0.66, 0], swingGroup);\n  const clapperCrownPivot = new THREE.Group();\n  clapperCrownPivot.position.set(0, 3.60, 0);\n  p10.add(clapperCrownPivot);\n\n  // Shaft + spherical heavy pear striking ball protruding nicely below the y=1.48 lip down to y=1.04\n  const clapperPts = [\n    new THREE.Vector2(0.01, -2.56), // world y = 1.04 bottom finial\n    new THREE.Vector2(0.09, -2.50),\n    new THREE.Vector2(0.065, -2.40),\n    new THREE.Vector2(0.19, -2.29),\n    new THREE.Vector2(0.24, -2.14), // main bulb half-visible below bell mouth!\n    new THREE.Vector2(0.18, -1.96),\n    new THREE.Vector2(0.08, -1.82),\n    new THREE.Vector2(0.058, -0.08),\n    new THREE.Vector2(0.01, -0.08),\n  ];\n  addMesh(clapperCrownPivot, new THREE.LatheGeometry(clapperPts, 18), mats.darkIron);\n\n  // ========== PART 11: Mechanical Striker Hammer & Hydraulic Arm (+X Viewer's Right!) ==========\n  const p11 = registerPart('Part11_StrikerHammerArm', '機械敲鐘撞錘及液壓擺臂', 'Striker Hammer Arm', [0, -5.42, 0], [2.10, 1.45, 0.40], swingGroup);\n  const strikerPivot = new THREE.Group();\n  strikerPivot.position.set(1.42, 3.84, 0); // Mounted on +X ear of Part08\n  p11.add(strikerPivot);\n\n  // Hinge bearing & rocker crank extending up\n  addCyl(strikerPivot, 0.14, 0.14, 0.44, mats.darkIron, [0, 0, 0], [Math.PI / 2, 0, 0], 14);\n  addBox(strikerPivot, 0.14, 0.46, 0.16, mats.armorDark, [0, 0.22, 0], null, true, false);\n  // Long forged steel striker arm hanging down-right toward sound-bow\n  addBox(strikerPivot, 0.14, 1.44, 0.14, mats.armor, [0, -0.72, 0]);\n  addBox(strikerPivot, 0.20, 0.34, 0.20, mats.darkIron, [0, -0.28, 0], null, true, false);\n  // Heavy beveled forged-iron striker hammer head at tip (y_local = -1.44)\n  addBox(strikerPivot, 0.56, 0.34, 0.38, mats.darkIron, [-0.04, -1.44, 0], [0, 0, -0.18]);\n  addBox(strikerPivot, 0.08, 0.30, 0.34, mats.wornSteel, [-0.31, -1.49, 0], [0, 0, -0.18], true, false);\n\n  // Dynamic hydraulic actuator cylinder bridging Part08 top bracket (0.46, 4.14, 0) to striker rocker crank\n  const strikerHydBarrel = addCyl(p11, 0.068, 0.068, 0.62, mats.darkIron, [0.85, 4.14, 0], [0, 0, Math.PI / 2], 12, false);\n  const strikerHydRod = addCyl(p11, 0.036, 0.036, 0.56, mats.wornSteel, [1.18, 4.14, 0], [0, 0, Math.PI / 2], 10, false);\n\n  // ========== PART 12: 45° Stabilizer Chains & Unhooked Swing Mode Chains (鎖固穩定鏈) ==========\n  const p12 = registerPart('Part12_StabilizerChains', '吊鐘晃動鎖固穩定鏈', 'Stabilizer Chains', [0, 0, 0], [0, 1.15, 1.25]);\n  const stabTensionGroup = new THREE.Group();\n  p12.add(stabTensionGroup);\n  for (const sx of [-1, 1]) {\n    buildShackle(stabTensionGroup, [sx * 3.30, 5.10, 0], [0, 0, sx * -0.78], 1.15, mats.darkIron);\n    buildChainRun(stabTensionGroup, [sx * 3.24, 5.05, 0], [sx * 1.54, 3.96, 0], 13, 0.10, 0.025, 0.09, mats.darkIron);\n    buildShackle(stabTensionGroup, [sx * 1.50, 3.93, 0], [0, 0, sx * 2.35], 1.15, mats.darkIron);\n  }\n  const stabHangingGroup = new THREE.Group();\n  stabHangingGroup.visible = false;\n  p12.add(stabHangingGroup);\n  const hangingChainL = new THREE.Group();\n  hangingChainL.position.set(-3.30, 5.10, 0);\n  buildShackle(hangingChainL, [0, -0.02, 0], [0, 0, Math.PI], 1.15, mats.darkIron);\n  buildChainRun(hangingChainL, [0, -0.08, 0], [0, -1.96, 0], 13, 0.10, 0.025, 0.0, mats.darkIron);\n  stabHangingGroup.add(hangingChainL);\n  const hangingChainR = new THREE.Group();\n  hangingChainR.position.set(3.30, 5.10, 0);\n  buildShackle(hangingChainR, [0, -0.02, 0], [0, 0, Math.PI], 1.15, mats.darkIron);\n  buildChainRun(hangingChainR, [0, -0.08, 0], [0, -1.96, 0], 13, 0.10, 0.025, 0.0, mats.darkIron);\n  stabHangingGroup.add(hangingChainR);\n\n  // ========== PARTS 13 & 14: Left & Right Gantry Columns (左右龍門承重立柱) ==========\n  function buildGantryColumn(partId, labelZh, labelEn, sideSign, explodedX) {\n    const cx = sideSign * 4.65;\n    const g = registerPart(partId, labelZh, labelEn, [cx, 0, 0], [explodedX, 1.55, 0]);\n    // Turret-ring circular plinth mounted cleanly on crawler top deck (y = 1.94..2.18)\n    addCyl(g, 0.94, 1.04, 0.18, mats.darkIron, [0, 2.02, 0], null, 24);\n    addCyl(g, 0.86, 0.92, 0.10, mats.armorDark, [0, 2.13, 0], null, 24);\n    // Box-section riveted column shaft (y = 2.14..5.86)\n    addBox(g, 1.42, 3.72, 1.56, mats.armor, [0, 4.00, 0]);\n    addBox(g, 1.54, 0.18, 1.68, mats.darkIron, [0, 5.77, 0]);\n    addBox(g, 1.54, 0.20, 1.68, mats.darkIron, [0, 2.24, 0]);\n    // Front & rear vertical structural corner flange strips\n    for (const fx of [-0.66, 0.66]) {\n      for (const fz of [-0.74, 0.74]) {\n        addBox(g, 0.14, 3.40, 0.14, mats.armorDark, [fx, 4.00, fz], null, true, false);\n      }\n    }\n    // Heavy diagonal I-beam inner knee-brace under main beam (connects column inner wall to main beam)\n    const innerX = -sideSign * 0.70;\n    const beamX = -sideSign * 2.05;\n    addBetween(g, [innerX, 4.64, 0.46], [beamX, 5.86, 0.46], 0.11, mats.armorDark, 8);\n    addBetween(g, [innerX, 4.64, -0.46], [beamX, 5.86, -0.46], 0.11, mats.armorDark, 8);\n    addBetween(g, [innerX, 4.74, 0], [beamX, 5.86, 0], 0.12, mats.darkIron, 8);\n    // Eye-lug bracket for 45° stabilizer chain at (sideSign*3.30 world = -sideSign*1.35 local, y=5.10)\n    addBox(g, 0.24, 0.22, 0.26, mats.darkIron, [-sideSign * 1.35, 5.14, 0], null, true, false);\n    // Front face welded climbing rungs (5 rungs above hydraulic strut)\n    for (let ry = 4.18; ry <= 5.42; ry += 0.30) {\n      addCyl(g, 0.022, 0.022, 0.56, mats.darkIron, [0, ry, 0.85], [0, 0, Math.PI / 2], 8, false);\n      addCyl(g, 0.022, 0.022, 0.08, mats.darkIron, [-0.28, ry, 0.81], [Math.PI / 2, 0, 0], 6, false);\n      addCyl(g, 0.022, 0.022, 0.08, mats.darkIron, [0.28, ry, 0.81], [Math.PI / 2, 0, 0], 6, false);\n    }\n    // Outer faded-ochre curved cable conduit channel + clamped black rubber hydraulic hoses\n    addBox(g, 0.08, 3.05, 0.22, mats.ochre, [sideSign * 0.74, 3.92, 0.16], [0, 0, sideSign * -0.05], true, false);\n    addTube(g, [\n      [sideSign * 0.78, 5.55, -0.08],\n      [sideSign * 0.82, 4.30, -0.14],\n      [sideSign * 0.80, 2.95, -0.22],\n      [sideSign * 0.68, 2.02, -0.28],\n    ], 0.036, mats.rubber, 12, 8, false);\n    addTube(g, [\n      [sideSign * 0.76, 5.55, -0.22],\n      [sideSign * 0.80, 4.25, -0.28],\n      [sideSign * 0.78, 2.90, -0.34],\n      [sideSign * 0.62, 2.02, -0.40],\n    ], 0.030, mats.rubber, 12, 8, false);\n\n    // Asymmetric hand-welded patches + irregular rivets\n    buildPatchPlate(g, 0.84, 0.42, 0.05, [sideSign * 0.14, 3.30, 0.79], [0, 0, sideSign * 0.05], 5);\n    buildPatchPlate(g, 0.76, 0.62, 0.05, [sideSign * 0.72, 4.95, -0.26], [0, Math.PI / 2, 0.04], 4);\n    addRivetCluster(g, [\n      [-0.56, 2.60, 0.79], [-0.56, 3.10, 0.79], [-0.56, 4.45, 0.79], [-0.56, 5.30, 0.79],\n      [0.56, 2.65, 0.79], [0.56, 3.55, 0.79], [0.56, 4.82, 0.79], [0.56, 5.45, 0.79],\n    ]);\n    return g;\n  }\n\n  buildGantryColumn('Part13_LeftGantryColumn', '左側龍門承重立柱', 'Left Gantry Column', -1, -2.25);\n  buildGantryColumn('Part14_RightGantryColumn', '右側龍門承重立柱', 'Right Gantry Column', 1, 2.25);\n\n  // ========== PART 15: Front Heavy Telescopic Hydraulic Struts (左右加強液壓支撐油缸) ==========\n  const p15 = registerPart('Part15_HeavyHydraulicStruts', '左右加強液壓支撐油缸', 'Heavy Hydraulic Struts', [0, 0, 0], [0, 0, 0]);\n  const strutSubs = [];\n  for (const sideSign of [-1, 1]) {\n    const sg = new THREE.Group();\n    sg.position.set(sideSign * 4.65, 0, 0);\n    sg.userData.baseX = sideSign * 4.65;\n    sg.userData.expOffset = new THREE.Vector3(sideSign * 2.45, 1.35, 2.05);\n    p15.add(sg);\n    strutSubs.push(sg);\n\n    const low = new THREE.Vector3(0, 1.92, 1.94);\n    const high = new THREE.Vector3(0, 3.92, 0.84);\n    const span = new THREE.Vector3().subVectors(high, low);\n    const totalLen = span.length();\n    const dir = span.clone().normalize();\n    const up = new THREE.Vector3(0, 1, 0);\n\n    // Lower deck clevis mount + pin\n    addBox(sg, 0.42, 0.24, 0.44, mats.darkIron, [0, low.y - 0.04, low.z], null, true, false);\n    addCyl(sg, 0.075, 0.075, 0.48, mats.wornSteel, [0, low.y + 0.02, low.z], [0, 0, Math.PI / 2], 12, false);\n    // Upper column clevis mount + pin\n    addBox(sg, 0.42, 0.34, 0.26, mats.darkIron, [0, high.y, high.z - 0.08], null, true, false);\n    addCyl(sg, 0.07, 0.07, 0.48, mats.wornSteel, [0, high.y, high.z], [0, 0, Math.PI / 2], 12, false);\n\n    // Barrel cylinder (lower 62%)\n    const barrelLen = totalLen * 0.62;\n    const barrelMid = low.clone().addScaledVector(dir, barrelLen * 0.5);\n    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, barrelLen, 18), mats.darkIron);\n    barrel.position.copy(barrelMid);\n    barrel.quaternion.setFromUnitVectors(up, dir);\n    barrel.castShadow = true;\n    barrel.receiveShadow = true;\n    sg.add(barrel);\n\n    // Packing gland collar & hardline tube\n    const glandPos = low.clone().addScaledVector(dir, barrelLen);\n    const gland = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.12, 18), mats.armorDark);\n    gland.position.copy(glandPos);\n    gland.quaternion.setFromUnitVectors(up, dir);\n    sg.add(gland);\n    addTube(sg, [[0.19, low.y + 0.16, low.z - 0.08], [0.22, glandPos.y, glandPos.z], [0.16, glandPos.y + 0.15, glandPos.z - 0.12]], 0.022, mats.darkIron, 10, 6, false);\n\n    // Telescopic dull brushed-steel piston rod (upper 50%)\n    const rodLen = totalLen * 0.50;\n    const rodMid = low.clone().addScaledVector(dir, totalLen - rodLen * 0.5);\n    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, rodLen, 16), mats.wornSteel);\n    rod.position.copy(rodMid);\n    rod.quaternion.setFromUnitVectors(up, dir);\n    rod.castShadow = true;\n    rod.receiveShadow = true;\n    sg.add(rod);\n  }\n\n  // ========== PARTS 16 & 17: Left & Right Armored Crawler Chassis (左右履帶裝甲底盤模塊) ==========\n  function buildCrawlerChassis(partId, labelZh, labelEn, sideSign, explodedX) {\n    const cx = sideSign * 4.65;\n    const g = registerPart(partId, labelZh, labelEn, [cx, 0, 0], [explodedX, 0.16, 0]);\n\n    // Sloped armored main hull casemate (ExtrudeGeometry side silhouette -> rotateY(-PI/2) puts +X_2D at +Z Front!)\n    const hullShape = new THREE.Shape();\n    hullShape.moveTo(-3.06, 0.62);\n    hullShape.lineTo(2.94, 0.62);\n    hullShape.lineTo(3.16, 0.96);  // front nose tip\n    hullShape.lineTo(2.26, 1.50);  // lower glacis ledge\n    hullShape.lineTo(1.38, 1.98);  // upper glacis crest\n    hullShape.lineTo(-2.72, 1.98); // rear deck\n    hullShape.lineTo(-3.16, 1.38); // rear slope\n    hullShape.closePath();\n\n    const hullGeo = new THREE.ExtrudeGeometry(hullShape, {\n      depth: 1.88,\n      bevelEnabled: true,\n      bevelSegments: 2,\n      steps: 1,\n      bevelSize: 0.045,\n      bevelThickness: 0.045,\n    });\n    hullGeo.translate(0, 0, -0.94);\n    normalizeExtrudeUVs(hullGeo);\n    hullGeo.rotateY(-Math.PI / 2);\n    addMesh(g, hullGeo, mats.armor);\n\n    // Armored overhanging upper sponsons & track fenders\n    for (const fx of [-0.98, 0.98]) {\n      addBox(g, 0.56, 0.24, 5.96, mats.armorDark, [fx, 0.94, 0.02]);\n    }\n    // Protruding riveted armored driver visor + recessed slit + brow hood on front glacis (NO sci-fi neon!)\n    addBox(g, 0.96, 0.26, 0.34, mats.armorDark, [0, 1.38, 2.42], null, true, false);\n    addBox(g, 1.04, 0.07, 0.42, mats.darkIron, [0, 1.53, 2.45], null, true, false);\n    addBox(g, 0.78, 0.08, 0.07, mats.darkIron, [0, 1.37, 2.58], null, false, false);\n    for (let sx = -0.32; sx <= 0.33; sx += 0.16) {\n      addBox(g, 0.03, 0.09, 0.08, mats.armor, [sx, 1.37, 2.59], null, false, false);\n    }\n    // Twin bold horizontal-facing (+Z) armored headlight cowls with wire grilles\n    for (const hx of [-0.68, 0.68]) {\n      addBox(g, 0.40, 0.32, 0.36, mats.armorDark, [hx, 1.24, 2.54], null, true, false);\n      addCyl(g, 0.135, 0.135, 0.07, mats.tungstenLens, [hx, 1.24, 2.71], [Math.PI / 2, 0, 0], 14, false);\n      addBox(g, 0.32, 0.018, 0.02, mats.darkIron, [hx, 1.24, 2.75], null, false, false);\n      addBox(g, 0.018, 0.26, 0.02, mats.darkIron, [hx, 1.24, 2.75], null, false, false);\n    }\n    // Twin lower glacis tow shackles\n    for (const tx of [-0.55, 0.55]) {\n      buildShackle(g, [tx, 0.88, 2.98], [-Math.PI / 2, 0, 0], 0.9, mats.darkIron);\n    }\n    // Side 3-rung boarding ladder & outer toolbox/fender details\n    for (const sx of [-1.26, 1.26]) {\n      addBox(g, 0.12, 0.44, 0.92, mats.armorDark, [sx, 1.18, -0.55], null, true, false);\n      addBox(g, 0.04, 0.54, 0.04, mats.darkIron, [sx, 1.34, 0.18], null, false, false);\n      addBox(g, 0.04, 0.54, 0.04, mats.darkIron, [sx, 1.34, 0.54], null, false, false);\n      for (let ly = 1.16; ly <= 1.56; ly += 0.18) {\n        addCyl(g, 0.016, 0.016, 0.38, mats.darkIron, [sx + Math.sign(sx) * 0.03, ly, 0.36], [Math.PI / 2, 0, 0], 6, false);\n      }\n    }\n    buildPatchPlate(g, 0.96, 0.32, 0.05, [0, 1.72, 1.88], [-0.46, 0, 0.03], 4);\n\n    // Continuous caterpillar track units (left & right track per crawler = 4 tracks total, touching y=0.000!)\n    for (const tx of [-0.94, 0.94]) {\n      // Mud-caked track belt core (y bottom = 0.000!)\n      const beltShape = new THREE.Shape();\n      beltShape.moveTo(-2.62, 0.00);\n      beltShape.lineTo(2.62, 0.00);\n      beltShape.absarc(2.62, 0.42, 0.42, -Math.PI / 2, Math.PI / 2, false);\n      beltShape.lineTo(-2.62, 0.84);\n      beltShape.absarc(-2.62, 0.42, 0.42, Math.PI / 2, Math.PI * 1.5, false);\n\n      const holePath = new THREE.Path();\n      holePath.moveTo(-2.58, 0.11);\n      holePath.lineTo(2.58, 0.11);\n      holePath.absarc(2.58, 0.42, 0.31, -Math.PI / 2, Math.PI / 2, false);\n      holePath.lineTo(-2.58, 0.73);\n      holePath.absarc(-2.58, 0.42, 0.31, Math.PI / 2, Math.PI * 1.5, false);\n      beltShape.holes.push(holePath);\n\n      const beltGeo = new THREE.ExtrudeGeometry(beltShape, { depth: 0.48, bevelEnabled: false });\n      beltGeo.translate(0, 0, -0.24);\n      normalizeExtrudeUVs(beltGeo);\n      beltGeo.rotateY(-Math.PI / 2);\n      addMesh(g, beltGeo, mats.track, { pos: [tx, 0, 0] });\n\n      // Inner structural suspension side beam\n      addBox(g, 0.24, 0.36, 5.18, mats.darkIron, [tx, 0.42, 0], null, false, false);\n\n      // Grouser pads top & bottom (skip castShadow for high WebGL FPS)\n      for (let pz = -2.55; pz <= 2.56; pz += 0.24) {\n        addBox(g, 0.51, 0.03, 0.11, mats.darkIron, [tx, 0.015, pz], null, false, false);\n        addBox(g, 0.51, 0.03, 0.11, mats.darkIron, [tx, 0.845, pz], null, false, false);\n      }\n\n      // 6 dual road wheels + 3 bogie rocker carriages per track side\n      for (let wi = 0; wi < 6; wi++) {\n        const wz = -1.96 + wi * 0.78;\n        addCyl(g, 0.26, 0.26, 0.40, mats.darkIron, [tx, 0.34, wz], [0, 0, Math.PI / 2], 14, false);\n        addCyl(g, 0.11, 0.11, 0.48, mats.armor, [tx, 0.34, wz], [0, 0, Math.PI / 2], 10, false);\n      }\n      // Front idler (+Z) & toothed rear drive sprocket (-Z)\n      addCyl(g, 0.30, 0.30, 0.42, mats.armorDark, [tx, 0.42, 2.62], [0, 0, Math.PI / 2], 16, false);\n      addCyl(g, 0.31, 0.31, 0.44, mats.darkIron, [tx, 0.42, -2.62], [0, 0, Math.PI / 2], 16, false);\n      addCyl(g, 0.14, 0.14, 0.52, mats.armor, [tx, 0.42, -2.62], [0, 0, Math.PI / 2], 10, false);\n    }\n\n    return g;\n  }\n\n  buildCrawlerChassis('Part16_LeftCrawlerChassis', '左側履帶裝甲底盤模塊', 'Left Crawler Chassis', -1, -2.45);\n  buildCrawlerChassis('Part17_RightCrawlerChassis', '右側履帶裝甲底盤模塊', 'Right Crawler Chassis', 1, 2.45);\n\n  // ========== PARTS 18 & 19: Left & Right Hydraulic Dozer Blades (左右液壓推土鏟組件) ==========\n  function buildDozerBlade(partId, labelZh, labelEn, sideSign, explodedX) {\n    const cx = sideSign * 4.65;\n    const g = registerPart(partId, labelZh, labelEn, [cx, 0, 0], [explodedX, 0.16, 2.65]);\n\n    // Concave C-curved steel moldboard (+X_2D maps to +Z Front via rotateY(-PI/2))\n    const bladeShape = new THREE.Shape();\n    bladeShape.moveTo(3.38, 0.08);  // rear cutting heel\n    bladeShape.lineTo(3.92, 0.08);  // front cutting toe\n    bladeShape.quadraticCurveTo(3.40, 0.56, 3.68, 1.18); // deep concave scoop\n    bladeShape.lineTo(3.32, 1.18);  // top back edge\n    bladeShape.quadraticCurveTo(3.08, 0.62, 3.38, 0.08);\n\n    const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, {\n      depth: 2.74,\n      bevelEnabled: true,\n      bevelSegments: 2,\n      steps: 1,\n      bevelSize: 0.025,\n      bevelThickness: 0.025,\n    });\n    bladeGeo.translate(0, 0, -1.37);\n    normalizeExtrudeUVs(bladeGeo);\n    bladeGeo.rotateY(-Math.PI / 2);\n    addMesh(g, bladeGeo, mats.armor);\n\n    // Side cheek end-plates & vertical backing gussets\n    for (const sx of [-1.36, 1.36]) {\n      addBox(g, 0.08, 1.06, 0.62, mats.armorDark, [sx, 0.62, 3.52], [0.14, 0, 0]);\n    }\n    for (const rx of [-0.88, 0, 0.88]) {\n      addBox(g, 0.10, 0.92, 0.24, mats.darkIron, [rx, 0.60, 3.24], [0.12, 0, 0], true, false);\n    }\n\n    // 4 heavy forged bolt-on digging teeth along bottom lip (matte dark iron + mud — zero white glare!)\n    for (const tx of [-0.94, -0.32, 0.32, 0.94]) {\n      const tGeo = new RoundedBoxGeometry(0.24, 0.14, 0.34, 2, 0.025);\n      addMesh(g, tGeo, mats.darkIron, { pos: [tx, 0.10, 4.00], rot: [0.06, 0, 0] });\n      addBox(g, 0.28, 0.16, 0.10, mats.armorDark, [tx, 0.11, 3.84], null, false, false);\n    }\n\n    // Twin lower box-beam push-arms connecting blade rear to track frames + pivot pins\n    for (const ax of [-0.98, 0.98]) {\n      addBetween(g, [ax, 0.38, 1.66], [ax, 0.30, 3.28], 0.105, mats.armorDark, 8);\n      addCyl(g, 0.12, 0.12, 0.26, mats.darkIron, [ax, 0.38, 1.66], [0, 0, Math.PI / 2], 12, false);\n      addCyl(g, 0.08, 0.08, 0.26, mats.wornSteel, [ax, 0.30, 3.28], [0, 0, Math.PI / 2], 10, false);\n\n      // Twin angled hydraulic lift cylinders from crawler nose to upper blade brackets\n      const cylA = [ax, 0.98, 2.22];\n      const cylB = [ax, 0.72, 3.24];\n      const midA = [(cylA[0] + cylB[0]) * 0.5, cylA[1] * 0.65 + cylB[1] * 0.35, cylA[2] * 0.65 + cylB[2] * 0.35];\n      addBetween(g, cylA, midA, 0.09, mats.darkIron, 10);\n      addBetween(g, midA, cylB, 0.055, mats.wornSteel, 10);\n      addBox(g, 0.16, 0.18, 0.22, mats.darkIron, [ax, 0.72, 3.24], null, false, false);\n    }\n\n    return g;\n  }\n\n  buildDozerBlade('Part18_LeftDozerBlade', '左側液壓推土鏟組件', 'Left Dozer Blade', -1, -2.45);\n  buildDozerBlade('Part19_RightDozerBlade', '右側液壓推土鏟組件', 'Right Dozer Blade', 1, 2.45);\n\n  // ========== PART 20: Rear Exhaust & Auxiliary Power Units (後置柴油引擎排氣管與輔助油箱) ==========\n  const p20 = registerPart('Part20_ExhaustAndPowerUnits', '後置柴油引擎排氣管與輔助油箱', 'Exhaust & Power Unit', [0, 0, 0], [0, 0, 0]);\n  const smokePuffs = [];\n  const rearUnitSubs = [];\n\n  for (const sideSign of [-1, 1]) {\n    const ux = sideSign * 4.65;\n    const ug = new THREE.Group();\n    ug.position.set(ux, 0, 0);\n    ug.userData.baseX = ux;\n    ug.userData.expOffset = new THREE.Vector3(sideSign * 2.25, 1.15, -2.40);\n    p20.add(ug);\n    rearUnitSubs.push(ug);\n\n    // Rear bolted diesel APU engine box (sloped armored grille)\n    addBox(ug, 1.38, 0.72, 1.06, mats.armorDark, [-sideSign * 0.18, 2.34, -2.18]);\n    addBox(ug, 1.44, 0.10, 1.12, mats.darkIron, [-sideSign * 0.18, 2.72, -2.18]);\n    // Side radiator vents\n    for (let vz = -2.52; vz <= -1.86; vz += 0.16) {\n      addBox(ug, 1.42, 0.03, 0.05, mats.darkIron, [-sideSign * 0.18, 2.40, vz], null, false, false);\n    }\n\n    if (sideSign > 0) {\n      // Prominent standing rusted 55-gal fuel drum on Viewer's Right (+X) crawler deck with hoop & ratchet straps!\n      const dx = 0.62;\n      const dz = -1.64;\n      addCyl(ug, 0.36, 0.36, 0.94, mats.rustDrum, [dx, 2.45, dz], null, 20);\n      addCyl(ug, 0.37, 0.37, 0.24, mats.drumStripe, [dx, 2.45, dz], null, 20, false);\n      // Chime ribs\n      for (const ry of [2.04, 2.28, 2.64, 2.89]) {\n        addMesh(ug, new THREE.TorusGeometry(0.362, 0.018, 6, 20), mats.rustPatch, {\n          pos: [dx, ry, dz],\n          rot: [Math.PI / 2, 0, 0],\n          castShadow: false,\n        });\n      }\n      // Circular steel deck floor collar + 2 horizontal/diagonal steel tie-down straps bolted to APU\n      addCyl(ug, 0.41, 0.42, 0.08, mats.darkIron, [dx, 2.02, dz], null, 20, false);\n      addBetween(ug, [0.15, 2.18, -1.64], [dx + 0.34, 2.45, dz - 0.14], 0.022, mats.darkIron, 8, false);\n      addBetween(ug, [0.15, 2.62, -1.64], [dx + 0.34, 2.74, dz + 0.14], 0.022, mats.darkIron, 8, false);\n      addTube(ug, [[dx - 0.12, 2.92, dz], [dx - 0.26, 2.78, dz - 0.28], [-0.15, 2.52, -2.02]], 0.02, mats.rubber, 8, 6, false);\n    } else {\n      // Viewer-Left (-X) rear deck auxiliary olive fuel tank + spare drum\n      addBox(ug, 0.68, 0.72, 0.92, mats.oliveCan, [-0.58, 2.34, -1.64]);\n      addBox(ug, 0.72, 0.05, 0.96, mats.darkIron, [-0.58, 2.56, -1.64], null, false, false);\n    }\n\n    // Welded outer rear-fender jerrycan rack holding 2 strapped olive jerrycans (clearly visible in Side & Top views!)\n    const rackX = sideSign * 1.12;\n    addBox(ug, 0.28, 0.06, 0.78, mats.darkIron, [rackX, 1.06, -1.56], null, false, false);\n    addBox(ug, 0.04, 0.42, 0.80, mats.darkIron, [rackX + sideSign * 0.14, 1.26, -1.56], null, false, false);\n    buildJerrycan(ug, [rackX, 1.08, -1.38]);\n    buildJerrycan(ug, [rackX, 1.08, -1.74]);\n\n    // Rear spring-base flexible whip antenna\n    addCyl(ug, 0.045, 0.06, 0.16, mats.darkIron, [sideSign * 0.88, 2.04, -2.54], null, 10, false);\n    addTube(ug, [\n      [sideSign * 0.88, 2.12, -2.54],\n      [sideSign * 0.92, 2.86, -2.74],\n      [sideSign * 0.98, 3.68, -2.98],\n    ], 0.012, mats.darkIron, 10, 6, false);\n\n    // Twin vertical perforated-shroud curved diesel exhaust stacks\n    for (const ex of [-0.76, 0.76]) {\n      const ez = -2.52;\n      addCyl(ug, 0.11, 0.11, 0.45, mats.darkIron, [ex, 2.20, ez], null, 14);\n      addCyl(ug, 0.145, 0.145, 0.86, mats.armorDark, [ex, 2.82, ez], null, 16);\n      // Perforated heat-shield rings\n      for (let py = 2.48; py <= 3.16; py += 0.13) {\n        addMesh(ug, new THREE.TorusGeometry(0.148, 0.015, 6, 16), mats.darkIron, {\n          pos: [ex, py, ez],\n          rot: [Math.PI / 2, 0, 0],\n          castShadow: false,\n        });\n      }\n      addTube(ug, [\n        [ex, 3.22, ez],\n        [ex, 3.48, ez - 0.06],\n        [ex, 3.58, ez - 0.24],\n      ], 0.092, mats.darkIron, 8, 12, true);\n\n      // Soft multi-lobe soot cloud Sprite billboards (INITIALIZED HIGH at y >= 3.66 so Box3 minY stays exact!)\n      for (let s = 0; s < 4; s++) {\n        const puffMat = new THREE.SpriteMaterial({\n          map: smokeTex,\n          color: '#3b352f',\n          transparent: true,\n          opacity: 0.16,\n          depthWrite: false,\n        });\n        const puff = new THREE.Sprite(puffMat);\n        puff.userData.skipWireframe = true;\n        puff.userData.emitX = ex;\n        puff.userData.emitY = 3.66;\n        puff.userData.emitZ = ez - 0.28;\n        puff.userData.phase = s * 0.25 + (sideSign > 0 ? 0.12 : 0.45) + (ex > 0 ? 0.2 : 0);\n        puff.position.set(ex, 3.66 + s * 0.45, ez - 0.28 - s * 0.20);\n        puff.scale.setScalar(0.55 + s * 0.18);\n        ug.add(puff);\n        smokePuffs.push(puff);\n      }\n    }\n  }\n\n  // ---------- 5. Mechanical State, Modes & Frame Update ----------\n  const state = {\n    mode: 'strike', // 'strike' | 'swing' | 'explode'\n    explodeFactor: 0,\n    wireframe: false,\n    swingAngle: 0,\n  };\n\n  function setMode(mode, snap = false) {\n    if (mode === 'strike' || mode === 'swing' || mode === 'explode') {\n      state.mode = mode;\n      if (snap) {\n        state.explodeFactor = mode === 'explode' ? 1.0 : 0.0;\n        update(0.45, 0.016);\n      }\n    }\n  }\n\n  function setWireframe(flag) {\n    state.wireframe = Boolean(flag);\n    root.traverse((obj) => {\n      if (obj.isMesh && !obj.userData.skipWireframe) {\n        const mList = Array.isArray(obj.material) ? obj.material : [obj.material];\n        for (const m of mList) {\n          if (m && 'wireframe' in m) m.wireframe = state.wireframe;\n        }\n      }\n    });\n  }\n\n  const _vA = new THREE.Vector3();\n  const _vB = new THREE.Vector3();\n  const _vMid = new THREE.Vector3();\n  const _vDir = new THREE.Vector3();\n  const _upY = new THREE.Vector3(0, 1, 0);\n\n  function update(time, dt = 0.016) {\n    const clDt = Math.min(0.05, Math.max(0.001, dt));\n\n    // 1. Rotating amber hazard beacon\n    beaconSpinner.rotation.y = time * 4.5;\n\n    // 2. Wind-fluttering cloth flag\n    flagMesh.rotation.y = Math.sin(time * 3.4) * 0.16;\n    flagMesh.rotation.z = Math.sin(time * 5.2) * 0.05;\n\n    // 3. Diesel soot exhaust wisps (strictly >= 3.65m height)\n    for (const puff of smokePuffs) {\n      const life = ((time * 0.42 + puff.userData.phase) % 1 + 1) % 1;\n      puff.position.set(\n        puff.userData.emitX + Math.sin(time * 1.4 + life * 4) * 0.12 * life,\n        puff.userData.emitY + life * 1.85,\n        puff.userData.emitZ - life * 0.85\n      );\n      const sc = 0.45 + life * 1.15;\n      puff.scale.setScalar(sc);\n      puff.material.opacity = Math.sin(life * Math.PI) * 0.22;\n    }\n\n    // 4. Explode factor lerp & 20-part position interpolation\n    const targetExplode = state.mode === 'explode' ? 1.0 : 0.0;\n    state.explodeFactor += (targetExplode - state.explodeFactor) * Math.min(1, clDt * 6.5);\n    for (const p of partOrder) {\n      p.group.position.copy(p.basePos).addScaledVector(p.explodedOffset, state.explodeFactor);\n    }\n    for (const sg of strutSubs) {\n      sg.position.set(sg.userData.baseX, 0, 0).addScaledVector(sg.userData.expOffset, state.explodeFactor);\n    }\n    for (const ug of rearUnitSubs) {\n      ug.position.set(ug.userData.baseX, 0, 0).addScaledVector(ug.userData.expOffset, state.explodeFactor);\n    }\n\n    // 5. Mode-specific mechanical motion\n    if (state.mode === 'swing') {\n      // Unhook 45° stabilizer chains so they hang vertically beside columns\n      stabTensionGroup.visible = false;\n      stabHangingGroup.visible = true;\n      hangingChainL.rotation.x = Math.sin(time * 1.45 - 0.3) * 0.08;\n      hangingChainR.rotation.x = Math.sin(time * 1.45 - 0.3) * 0.08;\n\n      // Collinear fore-aft pendulum swing around trolley axle (0, 5.42, 0)\n      const sw = Math.sin(time * 1.5) * 0.18;\n      state.swingAngle = sw;\n      swingGroup.rotation.x = sw;\n      strikerPivot.rotation.z = 0.42; // Cocked clear of bell\n      bellCrownPivot.rotation.z = 0;\n      clapperCrownPivot.rotation.x = -Math.sin(time * 1.5 - 0.35) * 0.24;\n    } else if (state.mode === 'strike') {\n      stabTensionGroup.visible = true;\n      stabHangingGroup.visible = false;\n      swingGroup.rotation.x += (0 - swingGroup.rotation.x) * Math.min(1, clDt * 8);\n      clapperCrownPivot.rotation.x *= 0.88;\n\n      // Striker cycle (2.8s): slowly cocks outward to +0.44 rad (+25°), fast hydraulic strike to -0.14 rad\n      const cyc = (time % 2.8) / 2.8;\n      let armAngle = 0.36;\n      let impactDecay = 0.0;\n      if (cyc < 0.72) {\n        const u = cyc / 0.72;\n        armAngle = 0.12 + 0.32 * (0.5 - 0.5 * Math.cos(u * Math.PI));\n      } else if (cyc < 0.80) {\n        const u = (cyc - 0.72) / 0.08;\n        armAngle = 0.44 - 0.58 * (u * u); // Rapid strike inward (-X) to -0.14\n      } else {\n        const u = (cyc - 0.80) / 0.20;\n        armAngle = -0.14 + 0.26 * Math.sin(u * Math.PI * 0.5);\n        impactDecay = Math.exp(-u * 6.0);\n      }\n      strikerPivot.rotation.z = armAngle;\n\n      // Damped bell & clapper ring recoil (pushed toward -X = negative Z rotation!)\n      bellCrownPivot.rotation.z = -impactDecay * 0.032 + Math.sin(time * 36.0) * impactDecay * 0.012;\n      clapperCrownPivot.rotation.z = impactDecay * 0.14 * Math.sin(time * 11.0);\n    } else {\n      // Explode mode: lock everything neatly to exploded blueprint pose\n      stabTensionGroup.visible = true;\n      stabHangingGroup.visible = false;\n      swingGroup.rotation.x += (0 - swingGroup.rotation.x) * Math.min(1, clDt * 8);\n      strikerPivot.rotation.z = 0.38;\n      bellCrownPivot.rotation.z = 0;\n      clapperCrownPivot.rotation.set(0, 0, 0);\n    }\n\n    // 6. Keep striker hydraulic actuator visually linked between Part08 bracket and striker crank\n    const aX = 0.46;\n    const aY = 4.14;\n    const crankTipX = 1.42 - 0.36 * Math.sin(strikerPivot.rotation.z);\n    const crankTipY = 3.84 + 0.36 * Math.cos(strikerPivot.rotation.z);\n    _vA.set(aX, aY, 0);\n    _vB.set(crankTipX, crankTipY, 0);\n    _vDir.subVectors(_vB, _vA);\n    const actLen = _vDir.length() || 0.5;\n    _vDir.normalize();\n\n    _vMid.copy(_vA).addScaledVector(_vDir, Math.min(0.48, actLen * 0.52) * 0.5);\n    strikerHydBarrel.position.copy(_vMid);\n    strikerHydBarrel.quaternion.setFromUnitVectors(_upY, _vDir);\n\n    _vMid.copy(_vB).addScaledVector(_vDir, -0.28);\n    strikerHydRod.position.copy(_vMid);\n    strikerHydRod.quaternion.setFromUnitVectors(_upY, _vDir);\n  }\n\n  // Run initial frame at t=0.45 so striker is cleanly poised on +X side & exhaust puffs are positioned\n  update(0.45, 0.016);\n\n  return {\n    root,\n    parts,\n    partOrder,\n    state,\n    setMode,\n    setWireframe,\n    update,\n  };\n}\n";
+
+export function createWastelandPendulumMesh(THREE, extras = {}, opts = {}) {
+  const RoundedBoxGeometry = extras.RoundedBoxGeometry;
+  if (!THREE || !RoundedBoxGeometry) {
+    throw new Error('createWastelandPendulumMesh requires THREE and { RoundedBoxGeometry }');
+  }
+
+  const maxAniso = Math.min(8, opts.maxAnisotropy || 8);
+
+  // ---------- 1. Deterministic PRNG & CanvasTexture PBR + Sobel Normal Maps ----------
+  function makeRng(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  function createCanvas(size = 512) {
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    return { canvas: c, ctx: c.getContext('2d') };
+  }
+
+  function makeNormalAndRoughnessMaps(heightCanvas, strength = 2.6, baseRough = 0.76, roughSpread = 0.16) {
+    const w = heightCanvas.width;
+    const h = heightCanvas.height;
+    const hData = heightCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+
+    const nCanvas = document.createElement('canvas');
+    nCanvas.width = w;
+    nCanvas.height = h;
+    const nCtx = nCanvas.getContext('2d');
+    const nImg = nCtx.createImageData(w, h);
+
+    const rCanvas = document.createElement('canvas');
+    rCanvas.width = w;
+    rCanvas.height = h;
+    const rCtx = rCanvas.getContext('2d');
+    const rImg = rCtx.createImageData(w, h);
+
+    const sampleH = (x, y) => {
+      const xx = ((x % w) + w) % w;
+      const yy = ((y % h) + h) % h;
+      return hData[(yy * w + xx) * 4] / 255;
+    };
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const tl = sampleH(x - 1, y - 1);
+        const t = sampleH(x, y - 1);
+        const tr = sampleH(x + 1, y - 1);
+        const l = sampleH(x - 1, y);
+        const c = sampleH(x, y);
+        const r = sampleH(x + 1, y);
+        const bl = sampleH(x - 1, y + 1);
+        const b = sampleH(x, y + 1);
+        const br = sampleH(x + 1, y + 1);
+
+        const dX = (tr + 2 * r + br) - (tl + 2 * l + bl);
+        const dY = (bl + 2 * b + br) - (tl + 2 * t + tr);
+        let nx = -dX * strength;
+        let ny = -dY * strength;
+        let nz = 1.0;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        nx /= len;
+        ny /= len;
+        nz /= len;
+
+        const idx = (y * w + x) * 4;
+        nImg.data[idx] = Math.round((nx * 0.5 + 0.5) * 255);
+        nImg.data[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+        nImg.data[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+        nImg.data[idx + 3] = 255;
+
+        const roughVal = Math.max(0.18, Math.min(0.98, baseRough + (0.5 - c) * roughSpread));
+        const rByte = Math.round(roughVal * 255);
+        rImg.data[idx] = rByte;
+        rImg.data[idx + 1] = rByte;
+        rImg.data[idx + 2] = rByte;
+        rImg.data[idx + 3] = 255;
+      }
+    }
+    nCtx.putImageData(nImg, 0, 0);
+    rCtx.putImageData(rImg, 0, 0);
+
+    const nTex = new THREE.CanvasTexture(nCanvas);
+    nTex.wrapS = nTex.wrapT = THREE.RepeatWrapping;
+    nTex.anisotropy = maxAniso;
+
+    const rTex = new THREE.CanvasTexture(rCanvas);
+    rTex.wrapS = rTex.wrapT = THREE.RepeatWrapping;
+    rTex.anisotropy = maxAniso;
+
+    return { normalMap: nTex, roughnessMap: rTex };
+  }
+
+  function finishColorTex(canvas, repeatX = 1, repeatY = 1) {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.anisotropy = maxAniso;
+    return tex;
+  }
+
+  // Armor Plate Texture: Low-saturation umber-iron, patchy orange-brown rust, hand welds, oil drips, desert sand
+  function buildArmorTextures() {
+    const S = 512;
+    const rng = makeRng(4041);
+    const { canvas: c, ctx } = createCanvas(S);
+    const { canvas: hc, ctx: hctx } = createCanvas(S);
+
+    ctx.fillStyle = '#474038';
+    ctx.fillRect(0, 0, S, S);
+    hctx.fillStyle = '#808080';
+    hctx.fillRect(0, 0, S, S);
+
+    // Subtle multi-tone steel plates
+    for (let i = 0; i < 16; i++) {
+      const px = rng() * S;
+      const py = rng() * S;
+      const pw = 65 + rng() * 140;
+      const ph = 50 + rng() * 130;
+      const shade = 52 + Math.floor(rng() * 24);
+      ctx.fillStyle = `rgba(${shade + 8}, ${shade + 2}, ${shade - 4}, 0.28)`;
+      ctx.fillRect(px, py, pw, ph);
+      hctx.fillStyle = `rgba(${120 + Math.floor(rng() * 20)}, 128, 128, 0.35)`;
+      hctx.fillRect(px, py, pw, ph);
+    }
+
+    // Irregular oxidized rust patches
+    for (let i = 0; i < 65; i++) {
+      const rx = rng() * S;
+      const ry = rng() * S;
+      const rr = 14 + rng() * 48;
+      const g = ctx.createRadialGradient(rx, ry, 2, rx, ry, rr);
+      g.addColorStop(0, `rgba(116, 66, 39, ${0.35 + rng() * 0.35})`);
+      g.addColorStop(0.6, `rgba(88, 52, 34, 0.22)`);
+      g.addColorStop(1, 'rgba(71, 64, 56, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(rx, ry, rr, 0, Math.PI * 2);
+      ctx.fill();
+
+      hctx.fillStyle = `rgba(92, 92, 92, 0.25)`;
+      hctx.beginPath();
+      hctx.arc(rx, ry, rr * 0.7, 0, Math.PI * 2);
+      hctx.fill();
+    }
+
+    // Irregular welded seam & uneven rivet beads (hand-built scrap aesthetic)
+    for (let s = 0; s < 5; s++) {
+      const isH = s % 2 === 0;
+      const pos = 55 + s * 92 + (rng() - 0.5) * 18;
+      ctx.strokeStyle = 'rgba(34, 29, 25, 0.65)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      if (isH) {
+        ctx.moveTo(0, pos);
+        ctx.lineTo(S, pos + (rng() - 0.5) * 8);
+      } else {
+        ctx.moveTo(pos, 0);
+        ctx.lineTo(pos + (rng() - 0.5) * 8, S);
+      }
+      ctx.stroke();
+
+      hctx.strokeStyle = 'rgb(168, 168, 168)';
+      hctx.lineWidth = 3;
+      hctx.stroke();
+
+      const steps = 7 + Math.floor(rng() * 5);
+      for (let k = 0; k < steps; k++) {
+        const j = (k + 0.3 + rng() * 0.45) * (S / steps);
+        const rx = isH ? j : pos + (rng() - 0.5) * 14;
+        const ry = isH ? pos + (rng() - 0.5) * 14 : j;
+        ctx.fillStyle = '#604b3b';
+        ctx.beginPath();
+        ctx.arc(rx, ry, 2.2 + rng() * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+        hctx.fillStyle = 'rgb(220, 220, 220)';
+        hctx.beginPath();
+        hctx.arc(rx, ry, 2.5, 0, Math.PI * 2);
+        hctx.fill();
+      }
+    }
+
+    // Oil drips & dark grime streaks
+    for (let i = 0; i < 38; i++) {
+      const dx = rng() * S;
+      const dy = rng() * (S * 0.75);
+      const len = 25 + rng() * 95;
+      ctx.strokeStyle = `rgba(26, 22, 18, ${0.22 + rng() * 0.25})`;
+      ctx.lineWidth = 1.5 + rng() * 3.5;
+      ctx.beginPath();
+      ctx.moveTo(dx, dy);
+      ctx.lineTo(dx + (rng() - 0.5) * 4, dy + len);
+      ctx.stroke();
+    }
+
+    // Lower sand & desert dust haze + scratches
+    const dustGrad = ctx.createLinearGradient(0, S * 0.45, 0, S);
+    dustGrad.addColorStop(0, 'rgba(139, 118, 89, 0)');
+    dustGrad.addColorStop(1, 'rgba(139, 118, 89, 0.38)');
+    ctx.fillStyle = dustGrad;
+    ctx.fillRect(0, S * 0.45, S, S * 0.55);
+
+    for (let i = 0; i < 80; i++) {
+      const sx = rng() * S;
+      const sy = rng() * S;
+      const ang = rng() * Math.PI;
+      const l = 8 + rng() * 26;
+      ctx.strokeStyle = `rgba(148, 138, 124, ${0.14 + rng() * 0.16})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + Math.cos(ang) * l, sy + Math.sin(ang) * l);
+      ctx.stroke();
+      hctx.strokeStyle = 'rgb(88, 88, 88)';
+      hctx.beginPath();
+      hctx.moveTo(sx, sy);
+      hctx.lineTo(sx + Math.cos(ang) * l, sy + Math.sin(ang) * l);
+      hctx.stroke();
+    }
+
+    // Fine grit noise
+    for (let i = 0; i < 2400; i++) {
+      const nx = rng() * S;
+      const ny = rng() * S;
+      const bright = rng() > 0.5 ? 160 : 35;
+      ctx.fillStyle = `rgba(${bright}, ${bright - 8}, ${bright - 15}, 0.08)`;
+      ctx.fillRect(nx, ny, 2, 2);
+      hctx.fillStyle = `rgba(${bright}, ${bright}, ${bright}, 0.12)`;
+      hctx.fillRect(nx, ny, 2, 2);
+    }
+
+    const map = finishColorTex(c, 1, 1);
+    const { normalMap, roughnessMap } = makeNormalAndRoughnessMaps(hc, 2.8, 0.78, 0.18);
+    return { map, normalMap, roughnessMap };
+  }
+
+  // Aged Oxidized Bronze Bell Texture: Warm dark bronze, green verdigris patina, black soot, pitting
+  function buildBellTextures() {
+    const S = 512;
+    const rng = makeRng(9091);
+    const { canvas: c, ctx } = createCanvas(S);
+    const { canvas: hc, ctx: hctx } = createCanvas(S);
+
+    const baseGrad = ctx.createLinearGradient(0, 0, 0, S);
+    baseGrad.addColorStop(0, '#5a4934');
+    baseGrad.addColorStop(0.45, '#6c573c');
+    baseGrad.addColorStop(0.82, '#5c4b36');
+    baseGrad.addColorStop(1, '#756044');
+    ctx.fillStyle = baseGrad;
+    ctx.fillRect(0, 0, S, S);
+    hctx.fillStyle = '#808080';
+    hctx.fillRect(0, 0, S, S);
+
+    // Turning / casting concentric rings
+    for (let y = 0; y < S; y += 6) {
+      ctx.fillStyle = `rgba(38, 30, 22, ${0.06 + rng() * 0.08})`;
+      ctx.fillRect(0, y, S, 2);
+      hctx.fillStyle = `rgba(${115 + Math.floor(rng() * 25)}, 128, 128, 0.35)`;
+      hctx.fillRect(0, y, S, 2);
+    }
+
+    // Verdigris chalky blue-green oxidation streaks & patches (stronger near crown & lower lip)
+    for (let i = 0; i < 85; i++) {
+      const vx = rng() * S;
+      const vy = rng() < 0.55 ? rng() * S * 0.45 : S * 0.55 + rng() * S * 0.4;
+      const rx = 10 + rng() * 34;
+      const ry = 18 + rng() * 58;
+      const g = ctx.createRadialGradient(vx, vy, 2, vx, vy, Math.max(rx, ry));
+      g.addColorStop(0, `rgba(82, 114, 93, ${0.32 + rng() * 0.35})`);
+      g.addColorStop(0.65, `rgba(68, 94, 78, 0.18)`);
+      g.addColorStop(1, 'rgba(92, 74, 52, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(vx, vy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      hctx.fillStyle = 'rgba(105, 105, 105, 0.2)';
+      hctx.beginPath();
+      hctx.arc(vx, vy, rx * 0.6, 0, Math.PI * 2);
+      hctx.fill();
+    }
+
+    // Dark soot & rain-wash vertical streaks
+    for (let i = 0; i < 55; i++) {
+      const sx = rng() * S;
+      const sy = rng() * S * 0.3;
+      const sh = 90 + rng() * 240;
+      ctx.strokeStyle = `rgba(30, 25, 20, ${0.18 + rng() * 0.24})`;
+      ctx.lineWidth = 2 + rng() * 5;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + (rng() - 0.5) * 6, sy + sh);
+      ctx.stroke();
+    }
+
+    // Pitting & dents
+    for (let i = 0; i < 900; i++) {
+      const px = rng() * S;
+      const py = rng() * S;
+      const r = 0.8 + rng() * 2.2;
+      ctx.fillStyle = 'rgba(34, 27, 20, 0.16)';
+      ctx.fillRect(px, py, r, r);
+      hctx.fillStyle = 'rgb(70, 70, 70)';
+      hctx.fillRect(px, py, r, r);
+    }
+
+    const map = finishColorTex(c, 1, 1);
+    const { normalMap, roughnessMap } = makeNormalAndRoughnessMaps(hc, 2.3, 0.70, 0.18);
+    return { map, normalMap, roughnessMap };
+  }
+
+  // Desaturated Faded Ochre Warning Plate Texture (~45% reduced saturation + peeled rust edges)
+  function buildOchreTextures() {
+    const S = 512;
+    const rng = makeRng(3317);
+    const { canvas: c, ctx } = createCanvas(S);
+    const { canvas: hc, ctx: hctx } = createCanvas(S);
+
+    ctx.fillStyle = '#9e7c38';
+    ctx.fillRect(0, 0, S, S);
+    hctx.fillStyle = '#808080';
+    hctx.fillRect(0, 0, S, S);
+
+    // Chipped dark rust perimeter & blotches
+    ctx.strokeStyle = '#4e3525';
+    ctx.lineWidth = 24;
+    ctx.strokeRect(0, 0, S, S);
+    for (let i = 0; i < 52; i++) {
+      const rx = rng() * S;
+      const ry = rng() * S;
+      const rr = 10 + rng() * 34;
+      ctx.fillStyle = `rgba(78, 52, 34, ${0.28 + rng() * 0.42})`;
+      ctx.beginPath();
+      ctx.arc(rx, ry, rr, 0, Math.PI * 2);
+      ctx.fill();
+      hctx.fillStyle = 'rgb(96, 96, 96)';
+      hctx.beginPath();
+      hctx.arc(rx, ry, rr, 0, Math.PI * 2);
+      hctx.fill();
+    }
+
+    // Grime & sun fade
+    for (let i = 0; i < 40; i++) {
+      const gx = rng() * S;
+      ctx.strokeStyle = 'rgba(40, 32, 24, 0.24)';
+      ctx.lineWidth = 2 + rng() * 4;
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx + (rng() - 0.5) * 10, S);
+      ctx.stroke();
+    }
+
+    const map = finishColorTex(c, 1, 1);
+    const { normalMap, roughnessMap } = makeNormalAndRoughnessMaps(hc, 2.1, 0.80, 0.14);
+    return { map, normalMap, roughnessMap };
+  }
+
+  // Mud-caked Track Texture
+  function buildTrackTextures() {
+    const S = 512;
+    const rng = makeRng(7712);
+    const { canvas: c, ctx } = createCanvas(S);
+    const { canvas: hc, ctx: hctx } = createCanvas(S);
+
+    ctx.fillStyle = '#36302a';
+    ctx.fillRect(0, 0, S, S);
+    hctx.fillStyle = '#707070';
+    hctx.fillRect(0, 0, S, S);
+
+    for (let y = 0; y < S; y += 32) {
+      ctx.fillStyle = '#2b2622';
+      ctx.fillRect(0, y, S, 16);
+      ctx.fillStyle = 'rgba(130, 110, 82, 0.42)';
+      ctx.fillRect(0, y + 16, S, 16);
+
+      hctx.fillStyle = '#c8c8c8';
+      hctx.fillRect(0, y, S, 14);
+      hctx.fillStyle = '#555555';
+      hctx.fillRect(0, y + 14, S, 18);
+    }
+
+    for (let i = 0; i < 1600; i++) {
+      const px = rng() * S;
+      const py = rng() * S;
+      ctx.fillStyle = `rgba(138, 118, 90, ${0.15 + rng() * 0.25})`;
+      ctx.fillRect(px, py, 3, 3);
+    }
+
+    const map = finishColorTex(c, 2, 1);
+    const { normalMap, roughnessMap } = makeNormalAndRoughnessMaps(hc, 3.0, 0.86, 0.10);
+    return { map, normalMap, roughnessMap };
+  }
+
+  const armorT = buildArmorTextures();
+  const bellT = buildBellTextures();
+  const ochreT = buildOchreTextures();
+  const trackT = buildTrackTextures();
+
+  // ---------- 2. Wasteland Materials (Zero clearcoat glints, High Roughness, Zero Sci-Fi Emissive) ----------
+  const mats = {
+    armor: new THREE.MeshStandardMaterial({
+      map: armorT.map,
+      normalMap: armorT.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: armorT.roughnessMap,
+      roughness: 0.92,
+      metalness: 0.54,
+    }),
+    armorDark: new THREE.MeshStandardMaterial({
+      map: armorT.map,
+      normalMap: armorT.normalMap,
+      normalScale: new THREE.Vector2(0.7, 0.7),
+      color: '#9c9288',
+      roughness: 0.80,
+      metalness: 0.58,
+    }),
+    darkIron: new THREE.MeshStandardMaterial({
+      color: '#342f2a',
+      normalMap: armorT.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughness: 0.74,
+      metalness: 0.64,
+    }),
+    wornSteel: new THREE.MeshStandardMaterial({
+      color: '#8e887f',
+      roughness: 0.38,
+      metalness: 0.80,
+    }),
+    rustPatch: new THREE.MeshStandardMaterial({
+      color: '#6e3f27',
+      normalMap: armorT.normalMap,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughness: 0.88,
+      metalness: 0.36,
+    }),
+    ochre: new THREE.MeshStandardMaterial({
+      map: ochreT.map,
+      normalMap: ochreT.normalMap,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      roughnessMap: ochreT.roughnessMap,
+      roughness: 0.92,
+      metalness: 0.32,
+    }),
+    bronzeBell: new THREE.MeshStandardMaterial({
+      map: bellT.map,
+      normalMap: bellT.normalMap,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: bellT.roughnessMap,
+      roughness: 0.88,
+      metalness: 0.66,
+      side: THREE.DoubleSide,
+    }),
+    bronzeRelief: new THREE.MeshStandardMaterial({
+      map: bellT.map,
+      normalMap: bellT.normalMap,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      color: '#ab8e65',
+      roughness: 0.62,
+      metalness: 0.70,
+    }),
+    hornSteel: new THREE.MeshStandardMaterial({
+      color: '#736c62',
+      normalMap: armorT.normalMap,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughness: 0.64,
+      metalness: 0.62,
+      side: THREE.DoubleSide,
+    }),
+    track: new THREE.MeshStandardMaterial({
+      map: trackT.map,
+      normalMap: trackT.normalMap,
+      normalScale: new THREE.Vector2(1.0, 1.0),
+      roughnessMap: trackT.roughnessMap,
+      roughness: 0.95,
+      metalness: 0.42,
+    }),
+    rustDrum: new THREE.MeshStandardMaterial({
+      color: '#6b3c28',
+      normalMap: armorT.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughness: 0.84,
+      metalness: 0.44,
+    }),
+    drumStripe: new THREE.MeshStandardMaterial({
+      color: '#8e7d5d',
+      roughness: 0.86,
+      metalness: 0.25,
+    }),
+    oliveCan: new THREE.MeshStandardMaterial({
+      color: '#4c523b',
+      normalMap: armorT.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughness: 0.78,
+      metalness: 0.28,
+    }),
+    rubber: new THREE.MeshStandardMaterial({
+      color: '#22201d',
+      roughness: 0.90,
+      metalness: 0.08,
+    }),
+    canvasCloth: new THREE.MeshStandardMaterial({
+      color: '#7e715b',
+      roughness: 0.94,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    }),
+    amberGlass: new THREE.MeshStandardMaterial({
+      color: '#d97706',
+      emissive: '#9a3412',
+      emissiveIntensity: 0.48,
+      roughness: 0.22,
+      metalness: 0.06,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    }),
+    amberBulb: new THREE.MeshStandardMaterial({
+      color: '#fff4d6',
+      emissive: '#ff8c24',
+      emissiveIntensity: 2.35,
+      roughness: 0.2,
+      metalness: 0.1,
+    }),
+    tungstenLens: new THREE.MeshStandardMaterial({
+      color: '#e6d1ae',
+      emissive: '#cc8f44',
+      emissiveIntensity: 0.52,
+      roughness: 0.35,
+      metalness: 0.1,
+    }),
+  };
+
+  // Soft radial multi-lobe smoke sprite texture (zero hard sphere circles!)
+  const smokeTex = (() => {
+    const { canvas: sc, ctx: sctx } = createCanvas(128);
+    sctx.clearRect(0, 0, 128, 128);
+    const lobes = [[64, 64, 56, 0.48], [48, 52, 34, 0.34], [78, 58, 32, 0.32], [60, 76, 36, 0.30]];
+    for (const [lx, ly, lr, alpha] of lobes) {
+      const g = sctx.createRadialGradient(lx, ly, 2, lx, ly, lr);
+      g.addColorStop(0, `rgba(215, 206, 195, ${alpha})`);
+      g.addColorStop(0.5, `rgba(170, 160, 148, ${alpha * 0.42})`);
+      g.addColorStop(1, 'rgba(170, 160, 148, 0)');
+      sctx.fillStyle = g;
+      sctx.beginPath();
+      sctx.arc(lx, ly, lr, 0, Math.PI * 2);
+      sctx.fill();
+    }
+    return new THREE.CanvasTexture(sc);
+  })();
+
+  // ---------- 3. Geometry & Assembly Helpers ----------
+  function normalizeExtrudeUVs(geo) {
+    geo.computeBoundingBox();
+    const bb = geo.boundingBox;
+    const size = new THREE.Vector3();
+    bb.getSize(size);
+    const pos = geo.attributes.position;
+    const norm = geo.attributes.normal;
+    const uv = geo.attributes.uv;
+    if (!pos || !uv) return geo;
+
+    for (let i = 0; i < pos.count; i++) {
+      const x = (pos.getX(i) - bb.min.x) / (size.x || 1);
+      const y = (pos.getY(i) - bb.min.y) / (size.y || 1);
+      const z = (pos.getZ(i) - bb.min.z) / (size.z || 1);
+      const nx = norm ? Math.abs(norm.getX(i)) : 0;
+      const ny = norm ? Math.abs(norm.getY(i)) : 0;
+      const nz = norm ? Math.abs(norm.getZ(i)) : 1;
+      if (nx >= ny && nx >= nz) uv.setXY(i, z, y);
+      else if (ny >= nx && ny >= nz) uv.setXY(i, x, z);
+      else uv.setXY(i, x, y);
+    }
+    uv.needsUpdate = true;
+    return geo;
+  }
+
+  function addMesh(parent, geo, mat, optsM = {}) {
+    const m = new THREE.Mesh(geo, mat);
+    if (optsM.pos) m.position.set(optsM.pos[0], optsM.pos[1], optsM.pos[2]);
+    if (optsM.rot) m.rotation.set(optsM.rot[0], optsM.rot[1], optsM.rot[2]);
+    if (optsM.scale) m.scale.set(optsM.scale[0], optsM.scale[1], optsM.scale[2]);
+    m.castShadow = optsM.castShadow !== undefined ? optsM.castShadow : true;
+    m.receiveShadow = optsM.receiveShadow !== undefined ? optsM.receiveShadow : true;
+    if (optsM.skipWireframe) m.userData.skipWireframe = true;
+    parent.add(m);
+    return m;
+  }
+
+  function addBox(parent, w, h, d, mat, pos, rot, bevel = true, castShadow = true) {
+    const geo = bevel && w > 0.08 && h > 0.08 && d > 0.08
+      ? new RoundedBoxGeometry(w, h, d, 2, Math.min(0.035, Math.min(w, h, d) * 0.14))
+      : new THREE.BoxGeometry(w, h, d);
+    return addMesh(parent, geo, mat, { pos, rot, castShadow });
+  }
+
+  function addCyl(parent, rt, rb, h, mat, pos, rot, seg = 16, castShadow = true) {
+    return addMesh(parent, new THREE.CylinderGeometry(rt, rb, h, seg), mat, { pos, rot, castShadow });
+  }
+
+  function addBetween(parent, pA, pB, radius, mat, seg = 12, castShadow = true) {
+    const a = new THREE.Vector3(...pA);
+    const b = new THREE.Vector3(...pB);
+    const dir = new THREE.Vector3().subVectors(b, a);
+    const len = dir.length();
+    if (len < 1e-4) return null;
+    const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, len, seg), mat);
+    m.position.copy(mid);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+    m.castShadow = castShadow;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  }
+
+  function addTube(parent, points, radius, mat, seg = 18, radSeg = 8, castShadow = false) {
+    const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+    const geo = new THREE.TubeGeometry(curve, seg, radius, radSeg, false);
+    return addMesh(parent, geo, mat, { castShadow });
+  }
+
+  function addRivetCluster(parent, pts, radius = 0.024, mat = mats.darkIron) {
+    const geo = new THREE.CylinderGeometry(radius, radius, 0.025, 6);
+    for (const [x, y, z, rx = Math.PI / 2, ry = 0, rz = 0] of pts) {
+      addMesh(parent, geo, mat, { pos: [x, y, z], rot: [rx, ry, rz], castShadow: false });
+    }
+  }
+
+  // Forged U-shackle + clevis pin + eye lug (eliminates primitive chain intersections)
+  function buildShackle(parent, pos, rot = [0, 0, 0], scale = 1.0, mat = mats.darkIron) {
+    const g = new THREE.Group();
+    g.position.set(pos[0], pos[1], pos[2]);
+    g.rotation.set(rot[0], rot[1], rot[2]);
+    g.scale.setScalar(scale);
+
+    // Welded base lug ear
+    addBox(g, 0.14, 0.12, 0.07, mat, [0, -0.05, 0], null, true, false);
+    // U-bow
+    addMesh(g, new THREE.TorusGeometry(0.085, 0.026, 8, 16, Math.PI), mat, {
+      pos: [0, 0.06, 0],
+      rot: [0, 0, 0],
+      castShadow: false,
+    });
+    addCyl(g, 0.026, 0.026, 0.11, mat, [-0.085, 0.01, 0], null, 8, false);
+    addCyl(g, 0.026, 0.026, 0.11, mat, [0.085, 0.01, 0], null, 8, false);
+    // Clevis bolt + nut
+    addCyl(g, 0.024, 0.024, 0.25, mats.wornSteel, [0, -0.025, 0], [0, 0, Math.PI / 2], 8, false);
+    addCyl(g, 0.04, 0.04, 0.035, mats.darkIron, [-0.115, -0.025, 0], [0, 0, Math.PI / 2], 6, false);
+    addCyl(g, 0.04, 0.04, 0.035, mats.darkIron, [0.115, -0.025, 0], [0, 0, Math.PI / 2], 6, false);
+
+    parent.add(g);
+    return g;
+  }
+
+  // Interlocked alternating 0°/90° oval chain run with optional natural catenary sag
+  function buildChainRun(parent, pA, pB, linkCount, linkW = 0.095, wireR = 0.024, sag = 0.0, mat = mats.darkIron) {
+    const g = new THREE.Group();
+    const a = new THREE.Vector3(...pA);
+    const b = new THREE.Vector3(...pB);
+    const linkGeo = new THREE.TorusGeometry(linkW * 0.55, wireR, 8, 14);
+    const upRef = new THREE.Vector3(0, 1, 0);
+
+    for (let i = 0; i < linkCount; i++) {
+      const t = (i + 0.5) / linkCount;
+      const p = new THREE.Vector3().lerpVectors(a, b, t);
+      p.y -= sag * 4 * t * (1 - t);
+
+      const tNext = Math.min(1, t + 0.04);
+      const tPrev = Math.max(0, t - 0.04);
+      const pN = new THREE.Vector3().lerpVectors(a, b, tNext);
+      pN.y -= sag * 4 * tNext * (1 - tNext);
+      const pP = new THREE.Vector3().lerpVectors(a, b, tPrev);
+      pP.y -= sag * 4 * tPrev * (1 - tPrev);
+      const tangent = new THREE.Vector3().subVectors(pN, pP).normalize();
+
+      const m = new THREE.Mesh(linkGeo, mat);
+      m.position.copy(p);
+      m.quaternion.setFromUnitVectors(upRef, tangent);
+      m.rotateY((i % 2) * (Math.PI / 2));
+      m.scale.set(0.78, 1.38, 1.0);
+      m.castShadow = false;
+      m.receiveShadow = true;
+      g.add(m);
+    }
+
+    parent.add(g);
+    return g;
+  }
+
+  function buildJerrycan(parent, pos, rot = [0, 0, 0]) {
+    const g = new THREE.Group();
+    g.position.set(pos[0], pos[1], pos[2]);
+    g.rotation.set(rot[0], rot[1], rot[2]);
+    addBox(g, 0.18, 0.44, 0.32, mats.oliveCan, [0, 0.22, 0], null, true, false);
+    // Embossed X-ribbing
+    addBox(g, 0.195, 0.24, 0.032, mats.darkIron, [0, 0.22, 0], [Math.PI / 4, 0, 0], false, false);
+    addBox(g, 0.195, 0.24, 0.032, mats.darkIron, [0, 0.22, 0], [-Math.PI / 4, 0, 0], false, false);
+    // Cap + handle
+    addCyl(g, 0.025, 0.025, 0.04, mats.darkIron, [0, 0.46, 0.10], null, 8, false);
+    addBox(g, 0.04, 0.035, 0.18, mats.oliveCan, [0, 0.455, -0.04], null, false, false);
+    parent.add(g);
+    return g;
+  }
+
+  function buildSpotlight(parent, pos, yaw = 0) {
+    const g = new THREE.Group();
+    g.position.set(pos[0], pos[1], pos[2]);
+    g.rotation.y = yaw;
+    addBox(g, 0.24, 0.05, 0.20, mats.darkIron, [0, 0.025, 0], null, true, false);
+    addBox(g, 0.28, 0.18, 0.04, mats.darkIron, [0, 0.14, -0.02], null, true, false);
+    addCyl(g, 0.13, 0.10, 0.22, mats.armorDark, [0, 0.20, 0.02], [Math.PI / 2, 0, 0], 14, false);
+    addCyl(g, 0.11, 0.11, 0.02, mats.tungstenLens, [0, 0.20, 0.13], [Math.PI / 2, 0, 0], 14, false);
+    // Protective grille bars
+    for (let k = -0.07; k <= 0.071; k += 0.07) {
+      addBox(g, 0.24, 0.015, 0.015, mats.darkIron, [0, 0.20 + k, 0.145], null, false, false);
+      addBox(g, 0.015, 0.24, 0.015, mats.darkIron, [k, 0.20, 0.145], null, false, false);
+    }
+    parent.add(g);
+    return g;
+  }
+
+  function buildPatchPlate(parent, w, h, d, pos, rot, rivets = 4) {
+    const g = new THREE.Group();
+    g.position.set(pos[0], pos[1], pos[2]);
+    g.rotation.set(rot[0], rot[1], rot[2]);
+    addBox(g, w, h, d, mats.rustPatch, [0, 0, 0], null, true, false);
+    const pts = [];
+    for (let i = 0; i < rivets; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const sideY = i < 2 ? -1 : 1;
+      pts.push([side * (w * 0.36), sideY * (h * 0.36), d * 0.52]);
+    }
+    addRivetCluster(g, pts, 0.022, mats.darkIron);
+    parent.add(g);
+    return g;
+  }
+
+  // ---------- 4. Root Hierarchy & 20 Blueprint Parts Registration ----------
+  const root = new THREE.Group();
+  root.name = 'WastelandMobileBellGantry';
+
+  // Collinear pendulum pivot centered at trolley sheave cross-axle (0, 5.42, 0)
+  const swingGroup = new THREE.Group();
+  swingGroup.position.set(0, 5.42, 0);
+  swingGroup.name = 'SwingPivotGroup';
+  root.add(swingGroup);
+
+  const parts = {};
+  const partOrder = [];
+  function registerPart(id, labelZh, labelEn, basePos, explodedOffset, parent = root) {
+    const g = new THREE.Group();
+    g.name = id;
+    g.position.set(basePos[0], basePos[1], basePos[2]);
+    parent.add(g);
+    const info = {
+      id,
+      labelZh,
+      labelEn,
+      group: g,
+      basePos: new THREE.Vector3(...basePos),
+      explodedOffset: new THREE.Vector3(...explodedOffset),
+    };
+    parts[id] = info;
+    partOrder.push(info);
+    return g;
+  }
+
+  // ========== PART 01: Rotating Hazard Beacon (頂部旋轉警示燈) ==========
+  const p01 = registerPart('Part01_RotatingHazardBeacon', '頂部旋轉警示燈及防護罩', 'Rotating Hazard Beacon', [0, 0, 0], [0, 5.80, 0]);
+  addCyl(p01, 0.56, 0.66, 0.12, mats.darkIron, [0, 7.24, 0], null, 20);
+  addCyl(p01, 0.44, 0.56, 0.44, mats.armor, [0, 7.51, 0], null, 20);
+  addCyl(p01, 0.47, 0.47, 0.08, mats.darkIron, [0, 7.75, 0], null, 20);
+  addCyl(p01, 0.36, 0.36, 0.56, mats.amberGlass, [0, 8.06, 0], null, 20, false);
+  addMesh(p01, new THREE.SphereGeometry(0.36, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), mats.amberGlass, {
+    pos: [0, 8.34, 0],
+    castShadow: false,
+  });
+  // Internal rotating reflector & halogen filament
+  const beaconSpinner = new THREE.Group();
+  beaconSpinner.position.set(0, 8.08, 0);
+  p01.add(beaconSpinner);
+  addCyl(beaconSpinner, 0.14, 0.18, 0.36, mats.darkIron, [0, -0.08, 0], null, 12, false);
+  addMesh(beaconSpinner, new THREE.SphereGeometry(0.12, 14, 12), mats.amberBulb, { pos: [0, 0.10, 0], castShadow: false });
+  addMesh(beaconSpinner, new THREE.CylinderGeometry(0.24, 0.24, 0.28, 14, 1, true, -0.8, 1.6), mats.wornSteel, {
+    pos: [0, 0.08, 0],
+    castShadow: false,
+  });
+  // 6-rib + 3-hoop rusted protective wire cage
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const pts = [];
+    for (let s = 0; s <= 10; s++) {
+      const f = s / 10;
+      if (f < 0.58) {
+        const y = 7.77 + (f / 0.58) * 0.58;
+        pts.push([Math.cos(a) * 0.45, y, Math.sin(a) * 0.45]);
+      } else {
+        const ang = ((f - 0.58) / 0.42) * (Math.PI * 0.5);
+        const r = Math.cos(ang) * 0.45;
+        const y = 8.35 + Math.sin(ang) * 0.38;
+        pts.push([Math.cos(a) * r, y, Math.sin(a) * r]);
+      }
+    }
+    addTube(p01, pts, 0.018, mats.rustPatch, 14, 6, false);
+  }
+  [7.90, 8.20, 8.48].forEach((hy, idx) => {
+    const r = idx === 2 ? 0.38 : 0.45;
+    addMesh(p01, new THREE.TorusGeometry(r, 0.017, 6, 22), mats.rustPatch, {
+      pos: [0, hy, 0],
+      rot: [Math.PI / 2, 0, 0],
+      castShadow: false,
+    });
+  });
+
+  // ========== PART 02: Loudspeaker Horns (擴音喇叭組 — 8 horns: 4 Front +Z, 4 Rear -Z) ==========
+  const p02 = registerPart('Part02_LoudspeakerHorns', '擴音喇叭組', 'Loudspeaker Horns', [0, 0, 0], [0, 4.95, 0.80]);
+  const hornCurve = [
+    new THREE.Vector2(0.06, 0.0),
+    new THREE.Vector2(0.08, 0.22),
+    new THREE.Vector2(0.11, 0.36),
+    new THREE.Vector2(0.19, 0.50),
+    new THREE.Vector2(0.34, 0.66),
+    new THREE.Vector2(0.35, 0.68),
+    new THREE.Vector2(0.32, 0.68),
+    new THREE.Vector2(0.16, 0.48),
+    new THREE.Vector2(0.07, 0.28),
+  ];
+  const hornLatheGeo = new THREE.LatheGeometry(hornCurve, 20);
+  hornLatheGeo.rotateX(Math.PI / 2);
+
+  for (const dirZ of [1, -1]) {
+    for (const [hx, splay] of [[-2.62, 0.22], [-1.52, 0.06], [1.52, -0.06], [2.62, -0.22]]) {
+      const hg = new THREE.Group();
+      hg.position.set(hx, 7.18, dirZ * 0.58);
+      hg.rotation.y = (dirZ > 0 ? 0 : Math.PI) + dirZ * splay;
+      p02.add(hg);
+
+      // Pedestal base & yoke
+      addBox(hg, 0.24, 0.05, 0.24, mats.darkIron, [0, 0.025, 0], null, true, false);
+      addBox(hg, 0.26, 0.46, 0.08, mats.darkIron, [0, 0.26, -0.02], null, true, false);
+      // Horn bell overhanging front/rear girder edge + driver + internal phase cone
+      addMesh(hg, hornLatheGeo, mats.hornSteel, { pos: [0, 0.54, -0.14] });
+      addCyl(hg, 0.11, 0.09, 0.26, mats.armorDark, [0, 0.54, -0.18], [Math.PI / 2, 0, 0], 14, false);
+      addMesh(hg, new THREE.ConeGeometry(0.075, 0.26, 12), mats.darkIron, {
+        pos: [0, 0.54, 0.28],
+        rot: [Math.PI / 2, 0, 0],
+        castShadow: false,
+      });
+      // Power cable descending into deck junction box
+      addTube(hg, [[0, 0.44, -0.22], [0.06, 0.26, -0.28], [0.08, 0.02, -0.16]], 0.016, mats.rubber, 8, 6, false);
+      addBox(hg, 0.10, 0.06, 0.10, mats.darkIron, [0.08, 0.03, -0.16], null, false, false);
+    }
+  }
+
+  // ========== PART 03: Comms Antenna Masts, Pennants, Spotlights & Upper Vents ==========
+  const p03 = registerPart('Part03_CommsAntennaMasts', '通信天線與天線桅杆', 'Comms Antenna Masts', [0, 0, 0], [0, 4.75, -0.70]);
+  // Viewer-Left (-X) Cross-Dipole Antenna Mast + Guy Wires + 2 small pennants
+  addCyl(p03, 0.06, 0.11, 0.22, mats.darkIron, [-5.45, 7.29, 0], null, 10, false);
+  addCyl(p03, 0.024, 0.042, 1.95, mats.darkIron, [-5.45, 8.26, 0], null, 8, false);
+  addBox(p03, 0.72, 0.024, 0.024, mats.darkIron, [-5.45, 8.95, 0], null, false, false);
+  addBox(p03, 0.024, 0.024, 0.56, mats.darkIron, [-5.45, 8.80, 0], null, false, false);
+  addBetween(p03, [-5.45, 8.82, 0], [-5.95, 7.20, 0.42], 0.008, mats.darkIron, 6, false);
+  addBetween(p03, [-5.45, 8.82, 0], [-4.95, 7.20, 0.42], 0.008, mats.darkIron, 6, false);
+  addBetween(p03, [-5.45, 8.82, 0], [-5.45, 7.20, -0.52], 0.008, mats.darkIron, 6, false);
+  // Small guy-wire cloth pennants on left mast
+  const miniFlagGeo = new THREE.PlaneGeometry(0.24, 0.12, 4, 2);
+  addMesh(p03, miniFlagGeo, mats.canvasCloth, { pos: [-5.72, 8.22, 0.21], rot: [0, 0.3, -0.2], castShadow: false });
+  addMesh(p03, miniFlagGeo, mats.canvasCloth, { pos: [-5.84, 7.78, 0.30], rot: [0, -0.2, -0.15], castShadow: false });
+
+  // Viewer-Right (+X) Tall Whip Mast + Swallowtail Pennant Flag
+  addCyl(p03, 0.06, 0.11, 0.22, mats.darkIron, [5.45, 7.29, 0], null, 10, false);
+  addCyl(p03, 0.022, 0.044, 2.28, mats.darkIron, [5.45, 8.42, 0], null, 8, false);
+  addBetween(p03, [5.45, 8.92, 0], [5.95, 7.20, 0.42], 0.008, mats.darkIron, 6, false);
+  addBetween(p03, [5.45, 8.92, 0], [4.95, 7.20, 0.42], 0.008, mats.darkIron, 6, false);
+  addBetween(p03, [5.45, 8.92, 0], [5.45, 7.20, -0.52], 0.008, mats.darkIron, 6, false);
+  const flagGeo = new THREE.PlaneGeometry(0.58, 0.20, 8, 3);
+  flagGeo.translate(0.29, 0, 0);
+  const flagMesh = addMesh(p03, flagGeo, mats.canvasCloth, { pos: [5.46, 9.18, 0], castShadow: false });
+
+  // 4 Upper Deck Wire-Caged Spotlights + Curved Vent Stacks
+  buildSpotlight(p03, [-5.88, 7.18, 0.56], 0.18);
+  buildSpotlight(p03, [-4.86, 7.18, 0.56], -0.10);
+  buildSpotlight(p03, [4.86, 7.18, 0.56], 0.12);
+  buildSpotlight(p03, [5.88, 7.18, 0.56], -0.18);
+  for (const [vx, dirX] of [[-3.75, -1], [3.75, 1], [4.32, 1], [-4.32, -1]]) {
+    addTube(p03, [[vx, 7.18, -0.18], [vx, 7.75, -0.18], [vx + dirX * 0.18, 7.90, -0.18]], 0.085, mats.armorDark, 10, 10, false);
+    addCyl(p03, 0.11, 0.11, 0.08, mats.darkIron, [vx, 7.22, -0.18], null, 12, false);
+  }
+
+  // ========== PART 04: Upper Service Catwalk & Handrails (頂部檢修走道與護欄) ==========
+  const p04 = registerPart('Part04_UpperServiceCatwalk', '頂部檢修走道與護欄', 'Upper Service Catwalk', [0, 0, 0], [0, 3.75, 1.55]);
+  // Perimeter catwalk deck planks around beam (beam sits in z ∈ [-0.88, +0.88], catwalk extends to z = ±1.42)
+  addBox(p04, 12.68, 0.08, 0.56, mats.darkIron, [0, 6.12, 1.14]); // Front walkway
+  addBox(p04, 12.68, 0.08, 0.56, mats.darkIron, [0, 6.12, -1.14]); // Rear walkway
+  addBox(p04, 0.34, 0.08, 1.78, mats.darkIron, [-6.17, 6.12, 0]); // Left wrap
+  addBox(p04, 0.34, 0.08, 1.78, mats.darkIron, [6.17, 6.12, 0]); // Right wrap
+  // Toe-boards & under-gusset brackets
+  addBox(p04, 12.70, 0.12, 0.03, mats.armorDark, [0, 6.20, 1.41], null, false, false);
+  addBox(p04, 12.70, 0.12, 0.03, mats.armorDark, [0, 6.20, -1.41], null, false, false);
+  for (let bx = -5.7; bx <= 5.71; bx += 1.42) {
+    for (const sz of [1, -1]) {
+      addBetween(p04, [bx, 5.74, sz * 0.86], [bx, 6.10, sz * 1.38], 0.036, mats.darkIron, 8, false);
+      addCyl(p04, 0.025, 0.025, 0.72, mats.darkIron, [bx, 6.48, sz * 1.40], null, 8, false);
+    }
+  }
+  for (const sx of [-6.33, 6.33]) {
+    for (const sz of [-0.7, 0, 0.7]) {
+      addCyl(p04, 0.025, 0.025, 0.72, mats.darkIron, [sx, 6.48, sz], null, 8, false);
+    }
+  }
+  // 2-rail handrails (top y=6.84, mid y=6.50)
+  for (const ry of [6.50, 6.84]) {
+    addCyl(p04, 0.026, 0.026, 12.70, mats.armorDark, [0, ry, 1.40], [0, 0, Math.PI / 2], 8, false);
+    addCyl(p04, 0.026, 0.026, 12.70, mats.armorDark, [0, ry, -1.40], [0, 0, Math.PI / 2], 8, false);
+    addCyl(p04, 0.026, 0.026, 2.82, mats.armorDark, [-6.33, ry, 0], [Math.PI / 2, 0, 0], 8, false);
+    addCyl(p04, 0.026, 0.026, 2.82, mats.armorDark, [6.33, ry, 0], [Math.PI / 2, 0, 0], 8, false);
+  }
+  // Front-left (-X) vertical access ladder from catwalk up over deck edge
+  for (const lx of [-5.42, -5.06]) {
+    addCyl(p04, 0.024, 0.024, 1.42, mats.darkIron, [lx, 6.82, 1.42], null, 8, false);
+    addBetween(p04, [lx, 7.52, 1.42], [lx, 7.20, 0.85], 0.022, mats.darkIron, 8, false);
+  }
+  for (let ly = 6.26; ly <= 7.26; ly += 0.24) {
+    addCyl(p04, 0.018, 0.018, 0.36, mats.darkIron, [-5.24, ly, 1.42], [0, 0, Math.PI / 2], 8, false);
+  }
+  // Front-right (+X) strapped olive jerrycan rack on catwalk
+  addBox(p04, 0.92, 0.04, 0.44, mats.darkIron, [4.55, 6.16, 1.15], null, false, false);
+  addBox(p04, 0.94, 0.03, 0.025, mats.rustPatch, [4.55, 6.40, 1.36], null, false, false);
+  buildJerrycan(p04, [4.32, 6.18, 1.15], [0, Math.PI / 2, 0]);
+  buildJerrycan(p04, [4.76, 6.18, 1.15], [0, Math.PI / 2, 0]);
+
+  // ========== PART 05: Gantry Main Beam (箱型承重主桁架) ==========
+  const p05 = registerPart('Part05_GantryMainBeam', '箱型承重主桁架', 'Gantry Main Beam', [0, 0, 0], [0, 3.45, 0]);
+  addBox(p05, 12.24, 1.33, 1.76, mats.armor, [0, 6.515, 0]);
+  addBox(p05, 12.36, 0.13, 1.92, mats.darkIron, [0, 7.12, 0]);
+  addBox(p05, 12.36, 0.13, 1.92, mats.darkIron, [0, 5.91, 0]);
+  // Vertical web stiffeners & asymmetric patch plates
+  for (const sx of [-5.4, -3.95, -2.55, -1.25, 0, 1.25, 2.55, 3.95, 5.4]) {
+    addBox(p05, 0.10, 1.12, 1.82, mats.armorDark, [sx, 6.515, 0], null, true, false);
+  }
+  buildPatchPlate(p05, 1.35, 0.56, 0.05, [-0.55, 6.46, 0.90], [0, 0, -0.04], 6);
+  buildPatchPlate(p05, 1.15, 0.48, 0.05, [1.85, 6.56, 0.90], [0, 0, 0.05], 4);
+  buildPatchPlate(p05, 1.40, 0.52, 0.05, [0.35, 6.48, -0.90], [0, 0, 0.03], 6);
+  // Chipped desaturated ochre warning plates (Front +Z & Rear -Z)
+  for (const wx of [-3.25, 2.75]) {
+    for (const wz of [0.90, -0.90]) {
+      addBox(p05, 1.68, 0.36, 0.04, mats.ochre, [wx, 6.54, wz], null, true, false);
+      addRivetCluster(p05, [
+        [wx - 0.72, 6.66, wz + Math.sign(wz) * 0.025],
+        [wx + 0.72, 6.66, wz + Math.sign(wz) * 0.025],
+        [wx - 0.72, 6.42, wz + Math.sign(wz) * 0.025],
+        [wx + 0.72, 6.42, wz + Math.sign(wz) * 0.025],
+      ]);
+    }
+  }
+
+  // ========== PART 06: Trolley Crane Carriage & Grooved Sheaves (吊裝滑輪行車底座) ==========
+  const p06 = registerPart('Part06_TrolleyCraneCarriage', '吊裝滑輪行車底座', 'Trolley Crane Carriage', [0, 0, 0], [0, 2.60, 0]);
+  addBox(p06, 4.10, 0.22, 1.56, mats.darkIron, [0, 5.74, 0]);
+  // Hanging bolted trolley side cheek plates
+  for (const sx of [-1.82, -0.68, 0.68, 1.82]) {
+    addBox(p06, 0.16, 0.54, 1.16, mats.armorDark, [sx, 5.44, 0]);
+  }
+  // Outer desaturated-ochre axle bearing blocks
+  for (const bx of [-1.72, 1.72]) {
+    addBox(p06, 0.56, 0.48, 0.88, mats.ochre, [bx, 5.46, 0]);
+    addCyl(p06, 0.20, 0.20, 0.96, mats.darkIron, [bx, 5.42, 0], [Math.PI / 2, 0, 0], 14);
+  }
+  // Main horizontal sheave cross-axle
+  addCyl(p06, 0.13, 0.13, 4.28, mats.wornSteel, [0, 5.42, 0], [0, 0, Math.PI / 2], 18);
+  // Twin double-flanged grooved cast-iron chain sheaves at x = ±1.12
+  for (const sx of [-1.12, 1.12]) {
+    addCyl(p06, 0.42, 0.42, 0.06, mats.darkIron, [sx - 0.12, 5.42, 0], [0, 0, Math.PI / 2], 24);
+    addCyl(p06, 0.42, 0.42, 0.06, mats.darkIron, [sx + 0.12, 5.42, 0], [0, 0, Math.PI / 2], 24);
+    addCyl(p06, 0.30, 0.30, 0.20, mats.armor, [sx, 5.42, 0], [0, 0, Math.PI / 2], 24);
+    addCyl(p06, 0.19, 0.19, 0.32, mats.darkIron, [sx, 5.42, 0], [0, 0, Math.PI / 2], 16);
+  }
+
+  // ========== PART 07: Dead-Vertical Hoist Chains & Shackles (重型吊裝鍛造鏈條) ==========
+  // Child of swingGroup at (0, 5.42, 0) -> basePos = [0, -5.42, 0]
+  const p07 = registerPart('Part07_HoistChainsAndShackles', '重型吊裝鍛造鏈條', 'Hoist Chains & Shackles', [0, -5.42, 0], [0, 2.15, 0], swingGroup);
+  for (const cx of [-1.12, 1.12]) {
+    // Upper shackle ring wrapping sheave groove down to chain
+    buildShackle(p07, [cx, 5.06, 0], [0, 0, Math.PI], 1.15, mats.darkIron);
+    // Dead-vertical, taut chain (0% tilt, zero sideways bend)
+    buildChainRun(p07, [cx, 5.02, 0], [cx, 4.10, 0], 11, 0.105, 0.027, 0.0, mats.darkIron);
+    // Lower forged U-shackle + clevis pin joining top of Part08
+    buildShackle(p07, [cx, 4.05, 0], [0, 0, 0], 1.25, mats.darkIron);
+  }
+
+  // ========== PART 08: Bell Mounting Frame & Shock Absorber (吊鐘安裝鋼架與減震器) ==========
+  const p08 = registerPart('Part08_BellMountingFrame', '吊鐘安裝鋼架與減震器', 'Bell Mounting Frame', [0, -5.42, 0], [0, 1.68, 0], swingGroup);
+  // Horizontal box-channel yoke beam extending to x=+1.54 for striker pivot arm
+  addBox(p08, 3.12, 0.24, 0.68, mats.armorDark, [0.02, 3.88, 0]);
+  addBox(p08, 3.16, 0.05, 0.74, mats.darkIron, [0.02, 4.00, 0]);
+  addBox(p08, 3.16, 0.05, 0.74, mats.darkIron, [0.02, 3.76, 0]);
+  // Central shock-absorber saddle + elastomer spring damper turret
+  addBox(p08, 0.76, 0.34, 0.78, mats.darkIron, [0, 4.16, 0]);
+  addCyl(p08, 0.19, 0.21, 0.28, mats.rubber, [0, 4.30, 0], null, 16);
+  addCyl(p08, 0.24, 0.24, 0.08, mats.ochre, [0, 4.44, 0], null, 16);
+  // Crown suspension yoke pin down to bell top
+  addBox(p08, 0.56, 0.24, 0.52, mats.darkIron, [0, 3.66, 0]);
+  addCyl(p08, 0.075, 0.075, 0.62, mats.wornSteel, [0, 3.66, 0], [Math.PI / 2, 0, 0], 12);
+  // Outer stabilizer chain lugs at x = ±1.48
+  for (const lx of [-1.48, 1.48]) {
+    addBox(p08, 0.14, 0.16, 0.22, mats.darkIron, [lx, 3.92, 0], null, true, false);
+  }
+  // Striker actuator mounting bracket on top +X side
+  addBox(p08, 0.24, 0.28, 0.30, mats.darkIron, [0.46, 4.14, 0], null, true, false);
+
+  // ========== PART 09: Giant Weathered Bronze Bell (巨型青銅吊鐘主體) ==========
+  const p09 = registerPart('Part09_GiantBronzeBell', '巨型青銅吊鐘主體', 'Giant Bronze Bell', [0, -5.42, 0], [0, 0.65, 0], swingGroup);
+  const bellCrownPivot = new THREE.Group();
+  bellCrownPivot.position.set(0, 3.70, 0);
+  p09.add(bellCrownPivot);
+
+  // Bell profile anchored at local y = 0 (world 3.70) down to lip y = -2.22 (world y = 1.48m clear ground height!)
+  const bellProfile = [
+    new THREE.Vector2(0.01, -0.02),
+    new THREE.Vector2(0.56, -0.02),
+    new THREE.Vector2(0.76, -0.14),
+    new THREE.Vector2(0.84, -0.40),
+    new THREE.Vector2(0.90, -0.82),
+    new THREE.Vector2(0.96, -1.24),
+    new THREE.Vector2(1.06, -1.64),
+    new THREE.Vector2(1.22, -1.96),
+    new THREE.Vector2(1.36, -2.14),
+    new THREE.Vector2(1.36, -2.22), // Lip at world y = 1.48!
+    new THREE.Vector2(1.20, -2.22),
+    new THREE.Vector2(1.09, -1.96),
+    new THREE.Vector2(0.92, -1.56),
+    new THREE.Vector2(0.81, -0.90),
+    new THREE.Vector2(0.70, -0.32),
+    new THREE.Vector2(0.46, -0.16),
+    new THREE.Vector2(0.01, -0.16),
+  ];
+  const bellGeo = new THREE.LatheGeometry(bellProfile, 56);
+  addMesh(bellCrownPivot, bellGeo, mats.bronzeBell);
+
+  // Cast crown suspension cannon lugs
+  addBox(bellCrownPivot, 0.36, 0.24, 0.22, mats.bronzeBell, [0, 0.04, 0]);
+  addMesh(bellCrownPivot, new THREE.TorusGeometry(0.18, 0.055, 10, 18), mats.bronzeBell, { pos: [-0.22, -0.02, 0] });
+  addMesh(bellCrownPivot, new THREE.TorusGeometry(0.18, 0.055, 10, 18), mats.bronzeBell, { pos: [0.22, -0.02, 0] });
+
+  // Horizontal ornamental cast moulding ribs
+  for (const [ry, rr] of [[-0.22, 0.80], [-0.46, 0.86], [-1.52, 1.03], [-1.92, 1.22]]) {
+    addMesh(bellCrownPivot, new THREE.TorusGeometry(rr, 0.032, 8, 52), mats.bronzeBell, {
+      pos: [0, ry, 0],
+      rot: [Math.PI / 2, 0, 0],
+      castShadow: false,
+    });
+  }
+
+  // Bold same-family weathered cast-bronze Latin Cross relief on oxidized shadow recess (+Z and -Z)
+  for (const sz of [1, -1]) {
+    const cg = new THREE.Group();
+    cg.position.set(0, -1.06, sz * 0.99);
+    cg.rotation.x = sz * -0.17;
+    bellCrownPivot.add(cg);
+    addBox(cg, 0.24, 0.96, 0.08, mats.darkIron, [0, 0, 0], null, true, false);
+    addBox(cg, 0.64, 0.24, 0.08, mats.darkIron, [0, 0.16, 0], null, true, false);
+    addBox(cg, 0.18, 0.90, 0.13, mats.bronzeRelief, [0, 0, sz * 0.03], null, true, false);
+    addBox(cg, 0.56, 0.18, 0.13, mats.bronzeRelief, [0, 0.16, sz * 0.03], null, true, false);
+  }
+
+  // Deep visible jagged crack fissure & chipped V-notch on lower +Z sound-bow rim
+  const crackGroup = new THREE.Group();
+  crackGroup.position.set(0.30, -1.94, 1.24);
+  crackGroup.rotation.set(-0.46, 0.24, 0);
+  bellCrownPivot.add(crackGroup);
+  addBox(crackGroup, 0.065, 0.40, 0.12, mats.darkIron, [0, 0.10, 0], [0, 0, -0.20], false, false);
+  addBox(crackGroup, 0.055, 0.34, 0.12, mats.darkIron, [0.08, -0.14, 0.02], [0, 0, 0.25], false, false);
+  addBox(crackGroup, 0.14, 0.045, 0.12, mats.darkIron, [-0.05, 0.24, -0.02], [0, 0, 0.35], false, false);
+  addBox(crackGroup, 0.14, 0.11, 0.14, mats.darkIron, [0.11, -0.27, 0.04], [0, 0, 0.18], false, false);
+
+  // ========== PART 10: Internal Heavy Forged Clapper (內部重型鐘舌 — protrudes clearly below y=1.48) ==========
+  const p10 = registerPart('Part10_InternalClapper', '內部重型鐘舌', 'Internal Clapper', [0, -5.42, 0], [0, -0.66, 0], swingGroup);
+  const clapperCrownPivot = new THREE.Group();
+  clapperCrownPivot.position.set(0, 3.60, 0);
+  p10.add(clapperCrownPivot);
+
+  // Shaft + spherical heavy pear striking ball protruding nicely below the y=1.48 lip down to y=1.04
+  const clapperPts = [
+    new THREE.Vector2(0.01, -2.56), // world y = 1.04 bottom finial
+    new THREE.Vector2(0.09, -2.50),
+    new THREE.Vector2(0.065, -2.40),
+    new THREE.Vector2(0.19, -2.29),
+    new THREE.Vector2(0.24, -2.14), // main bulb half-visible below bell mouth!
+    new THREE.Vector2(0.18, -1.96),
+    new THREE.Vector2(0.08, -1.82),
+    new THREE.Vector2(0.058, -0.08),
+    new THREE.Vector2(0.01, -0.08),
+  ];
+  addMesh(clapperCrownPivot, new THREE.LatheGeometry(clapperPts, 18), mats.darkIron);
+
+  // ========== PART 11: Mechanical Striker Hammer & Hydraulic Arm (+X Viewer's Right!) ==========
+  const p11 = registerPart('Part11_StrikerHammerArm', '機械敲鐘撞錘及液壓擺臂', 'Striker Hammer Arm', [0, -5.42, 0], [2.10, 1.45, 0.40], swingGroup);
+  const strikerPivot = new THREE.Group();
+  strikerPivot.position.set(1.42, 3.84, 0); // Mounted on +X ear of Part08
+  p11.add(strikerPivot);
+
+  // Hinge bearing & rocker crank extending up
+  addCyl(strikerPivot, 0.14, 0.14, 0.44, mats.darkIron, [0, 0, 0], [Math.PI / 2, 0, 0], 14);
+  addBox(strikerPivot, 0.14, 0.46, 0.16, mats.armorDark, [0, 0.22, 0], null, true, false);
+  // Long forged steel striker arm hanging down-right toward sound-bow
+  addBox(strikerPivot, 0.14, 1.44, 0.14, mats.armor, [0, -0.72, 0]);
+  addBox(strikerPivot, 0.20, 0.34, 0.20, mats.darkIron, [0, -0.28, 0], null, true, false);
+  // Heavy beveled forged-iron striker hammer head at tip (y_local = -1.44)
+  addBox(strikerPivot, 0.56, 0.34, 0.38, mats.darkIron, [-0.04, -1.44, 0], [0, 0, -0.18]);
+  addBox(strikerPivot, 0.08, 0.30, 0.34, mats.wornSteel, [-0.31, -1.49, 0], [0, 0, -0.18], true, false);
+
+  // Dynamic hydraulic actuator cylinder bridging Part08 top bracket (0.46, 4.14, 0) to striker rocker crank
+  const strikerHydBarrel = addCyl(p11, 0.068, 0.068, 0.62, mats.darkIron, [0.85, 4.14, 0], [0, 0, Math.PI / 2], 12, false);
+  const strikerHydRod = addCyl(p11, 0.036, 0.036, 0.56, mats.wornSteel, [1.18, 4.14, 0], [0, 0, Math.PI / 2], 10, false);
+
+  // ========== PART 12: 45° Stabilizer Chains & Unhooked Swing Mode Chains (鎖固穩定鏈) ==========
+  const p12 = registerPart('Part12_StabilizerChains', '吊鐘晃動鎖固穩定鏈', 'Stabilizer Chains', [0, 0, 0], [0, 1.15, 1.25]);
+  const stabTensionGroup = new THREE.Group();
+  p12.add(stabTensionGroup);
+  for (const sx of [-1, 1]) {
+    buildShackle(stabTensionGroup, [sx * 3.30, 5.10, 0], [0, 0, sx * -0.78], 1.15, mats.darkIron);
+    buildChainRun(stabTensionGroup, [sx * 3.24, 5.05, 0], [sx * 1.54, 3.96, 0], 13, 0.10, 0.025, 0.09, mats.darkIron);
+    buildShackle(stabTensionGroup, [sx * 1.50, 3.93, 0], [0, 0, sx * 2.35], 1.15, mats.darkIron);
+  }
+  const stabHangingGroup = new THREE.Group();
+  stabHangingGroup.visible = false;
+  p12.add(stabHangingGroup);
+  const hangingChainL = new THREE.Group();
+  hangingChainL.position.set(-3.30, 5.10, 0);
+  buildShackle(hangingChainL, [0, -0.02, 0], [0, 0, Math.PI], 1.15, mats.darkIron);
+  buildChainRun(hangingChainL, [0, -0.08, 0], [0, -1.96, 0], 13, 0.10, 0.025, 0.0, mats.darkIron);
+  stabHangingGroup.add(hangingChainL);
+  const hangingChainR = new THREE.Group();
+  hangingChainR.position.set(3.30, 5.10, 0);
+  buildShackle(hangingChainR, [0, -0.02, 0], [0, 0, Math.PI], 1.15, mats.darkIron);
+  buildChainRun(hangingChainR, [0, -0.08, 0], [0, -1.96, 0], 13, 0.10, 0.025, 0.0, mats.darkIron);
+  stabHangingGroup.add(hangingChainR);
+
+  // ========== PARTS 13 & 14: Left & Right Gantry Columns (左右龍門承重立柱) ==========
+  function buildGantryColumn(partId, labelZh, labelEn, sideSign, explodedX) {
+    const cx = sideSign * 4.65;
+    const g = registerPart(partId, labelZh, labelEn, [cx, 0, 0], [explodedX, 1.55, 0]);
+    // Turret-ring circular plinth mounted cleanly on crawler top deck (y = 1.94..2.18)
+    addCyl(g, 0.94, 1.04, 0.18, mats.darkIron, [0, 2.02, 0], null, 24);
+    addCyl(g, 0.86, 0.92, 0.10, mats.armorDark, [0, 2.13, 0], null, 24);
+    // Box-section riveted column shaft (y = 2.14..5.86)
+    addBox(g, 1.42, 3.72, 1.56, mats.armor, [0, 4.00, 0]);
+    addBox(g, 1.54, 0.18, 1.68, mats.darkIron, [0, 5.77, 0]);
+    addBox(g, 1.54, 0.20, 1.68, mats.darkIron, [0, 2.24, 0]);
+    // Front & rear vertical structural corner flange strips
+    for (const fx of [-0.66, 0.66]) {
+      for (const fz of [-0.74, 0.74]) {
+        addBox(g, 0.14, 3.40, 0.14, mats.armorDark, [fx, 4.00, fz], null, true, false);
+      }
+    }
+    // Heavy diagonal I-beam inner knee-brace under main beam (connects column inner wall to main beam)
+    const innerX = -sideSign * 0.70;
+    const beamX = -sideSign * 2.05;
+    addBetween(g, [innerX, 4.64, 0.46], [beamX, 5.86, 0.46], 0.11, mats.armorDark, 8);
+    addBetween(g, [innerX, 4.64, -0.46], [beamX, 5.86, -0.46], 0.11, mats.armorDark, 8);
+    addBetween(g, [innerX, 4.74, 0], [beamX, 5.86, 0], 0.12, mats.darkIron, 8);
+    // Eye-lug bracket for 45° stabilizer chain at (sideSign*3.30 world = -sideSign*1.35 local, y=5.10)
+    addBox(g, 0.24, 0.22, 0.26, mats.darkIron, [-sideSign * 1.35, 5.14, 0], null, true, false);
+    // Front face welded climbing rungs (5 rungs above hydraulic strut)
+    for (let ry = 4.18; ry <= 5.42; ry += 0.30) {
+      addCyl(g, 0.022, 0.022, 0.56, mats.darkIron, [0, ry, 0.85], [0, 0, Math.PI / 2], 8, false);
+      addCyl(g, 0.022, 0.022, 0.08, mats.darkIron, [-0.28, ry, 0.81], [Math.PI / 2, 0, 0], 6, false);
+      addCyl(g, 0.022, 0.022, 0.08, mats.darkIron, [0.28, ry, 0.81], [Math.PI / 2, 0, 0], 6, false);
+    }
+    // Outer faded-ochre curved cable conduit channel + clamped black rubber hydraulic hoses
+    addBox(g, 0.08, 3.05, 0.22, mats.ochre, [sideSign * 0.74, 3.92, 0.16], [0, 0, sideSign * -0.05], true, false);
+    addTube(g, [
+      [sideSign * 0.78, 5.55, -0.08],
+      [sideSign * 0.82, 4.30, -0.14],
+      [sideSign * 0.80, 2.95, -0.22],
+      [sideSign * 0.68, 2.02, -0.28],
+    ], 0.036, mats.rubber, 12, 8, false);
+    addTube(g, [
+      [sideSign * 0.76, 5.55, -0.22],
+      [sideSign * 0.80, 4.25, -0.28],
+      [sideSign * 0.78, 2.90, -0.34],
+      [sideSign * 0.62, 2.02, -0.40],
+    ], 0.030, mats.rubber, 12, 8, false);
+
+    // Asymmetric hand-welded patches + irregular rivets
+    buildPatchPlate(g, 0.84, 0.42, 0.05, [sideSign * 0.14, 3.30, 0.79], [0, 0, sideSign * 0.05], 5);
+    buildPatchPlate(g, 0.76, 0.62, 0.05, [sideSign * 0.72, 4.95, -0.26], [0, Math.PI / 2, 0.04], 4);
+    addRivetCluster(g, [
+      [-0.56, 2.60, 0.79], [-0.56, 3.10, 0.79], [-0.56, 4.45, 0.79], [-0.56, 5.30, 0.79],
+      [0.56, 2.65, 0.79], [0.56, 3.55, 0.79], [0.56, 4.82, 0.79], [0.56, 5.45, 0.79],
+    ]);
+    return g;
+  }
+
+  buildGantryColumn('Part13_LeftGantryColumn', '左側龍門承重立柱', 'Left Gantry Column', -1, -2.25);
+  buildGantryColumn('Part14_RightGantryColumn', '右側龍門承重立柱', 'Right Gantry Column', 1, 2.25);
+
+  // ========== PART 15: Front Heavy Telescopic Hydraulic Struts (左右加強液壓支撐油缸) ==========
+  const p15 = registerPart('Part15_HeavyHydraulicStruts', '左右加強液壓支撐油缸', 'Heavy Hydraulic Struts', [0, 0, 0], [0, 0, 0]);
+  const strutSubs = [];
+  for (const sideSign of [-1, 1]) {
+    const sg = new THREE.Group();
+    sg.position.set(sideSign * 4.65, 0, 0);
+    sg.userData.baseX = sideSign * 4.65;
+    sg.userData.expOffset = new THREE.Vector3(sideSign * 2.45, 1.35, 2.05);
+    p15.add(sg);
+    strutSubs.push(sg);
+
+    const low = new THREE.Vector3(0, 1.92, 1.94);
+    const high = new THREE.Vector3(0, 3.92, 0.84);
+    const span = new THREE.Vector3().subVectors(high, low);
+    const totalLen = span.length();
+    const dir = span.clone().normalize();
+    const up = new THREE.Vector3(0, 1, 0);
+
+    // Lower deck clevis mount + pin
+    addBox(sg, 0.42, 0.24, 0.44, mats.darkIron, [0, low.y - 0.04, low.z], null, true, false);
+    addCyl(sg, 0.075, 0.075, 0.48, mats.wornSteel, [0, low.y + 0.02, low.z], [0, 0, Math.PI / 2], 12, false);
+    // Upper column clevis mount + pin
+    addBox(sg, 0.42, 0.34, 0.26, mats.darkIron, [0, high.y, high.z - 0.08], null, true, false);
+    addCyl(sg, 0.07, 0.07, 0.48, mats.wornSteel, [0, high.y, high.z], [0, 0, Math.PI / 2], 12, false);
+
+    // Barrel cylinder (lower 62%)
+    const barrelLen = totalLen * 0.62;
+    const barrelMid = low.clone().addScaledVector(dir, barrelLen * 0.5);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, barrelLen, 18), mats.darkIron);
+    barrel.position.copy(barrelMid);
+    barrel.quaternion.setFromUnitVectors(up, dir);
+    barrel.castShadow = true;
+    barrel.receiveShadow = true;
+    sg.add(barrel);
+
+    // Packing gland collar & hardline tube
+    const glandPos = low.clone().addScaledVector(dir, barrelLen);
+    const gland = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.12, 18), mats.armorDark);
+    gland.position.copy(glandPos);
+    gland.quaternion.setFromUnitVectors(up, dir);
+    sg.add(gland);
+    addTube(sg, [[0.19, low.y + 0.16, low.z - 0.08], [0.22, glandPos.y, glandPos.z], [0.16, glandPos.y + 0.15, glandPos.z - 0.12]], 0.022, mats.darkIron, 10, 6, false);
+
+    // Telescopic dull brushed-steel piston rod (upper 50%)
+    const rodLen = totalLen * 0.50;
+    const rodMid = low.clone().addScaledVector(dir, totalLen - rodLen * 0.5);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, rodLen, 16), mats.wornSteel);
+    rod.position.copy(rodMid);
+    rod.quaternion.setFromUnitVectors(up, dir);
+    rod.castShadow = true;
+    rod.receiveShadow = true;
+    sg.add(rod);
+  }
+
+  // ========== PARTS 16 & 17: Left & Right Armored Crawler Chassis (左右履帶裝甲底盤模塊) ==========
+  function buildCrawlerChassis(partId, labelZh, labelEn, sideSign, explodedX) {
+    const cx = sideSign * 4.65;
+    const g = registerPart(partId, labelZh, labelEn, [cx, 0, 0], [explodedX, 0.16, 0]);
+
+    // Sloped armored main hull casemate (ExtrudeGeometry side silhouette -> rotateY(-PI/2) puts +X_2D at +Z Front!)
+    const hullShape = new THREE.Shape();
+    hullShape.moveTo(-3.06, 0.62);
+    hullShape.lineTo(2.94, 0.62);
+    hullShape.lineTo(3.16, 0.96);  // front nose tip
+    hullShape.lineTo(2.26, 1.50);  // lower glacis ledge
+    hullShape.lineTo(1.38, 1.98);  // upper glacis crest
+    hullShape.lineTo(-2.72, 1.98); // rear deck
+    hullShape.lineTo(-3.16, 1.38); // rear slope
+    hullShape.closePath();
+
+    const hullGeo = new THREE.ExtrudeGeometry(hullShape, {
+      depth: 1.88,
+      bevelEnabled: true,
+      bevelSegments: 2,
+      steps: 1,
+      bevelSize: 0.045,
+      bevelThickness: 0.045,
+    });
+    hullGeo.translate(0, 0, -0.94);
+    normalizeExtrudeUVs(hullGeo);
+    hullGeo.rotateY(-Math.PI / 2);
+    addMesh(g, hullGeo, mats.armor);
+
+    // Armored overhanging upper sponsons & track fenders
+    for (const fx of [-0.98, 0.98]) {
+      addBox(g, 0.56, 0.24, 5.96, mats.armorDark, [fx, 0.94, 0.02]);
+    }
+    // Protruding riveted armored driver visor + recessed slit + brow hood on front glacis (NO sci-fi neon!)
+    addBox(g, 0.96, 0.26, 0.34, mats.armorDark, [0, 1.38, 2.42], null, true, false);
+    addBox(g, 1.04, 0.07, 0.42, mats.darkIron, [0, 1.53, 2.45], null, true, false);
+    addBox(g, 0.78, 0.08, 0.07, mats.darkIron, [0, 1.37, 2.58], null, false, false);
+    for (let sx = -0.32; sx <= 0.33; sx += 0.16) {
+      addBox(g, 0.03, 0.09, 0.08, mats.armor, [sx, 1.37, 2.59], null, false, false);
+    }
+    // Twin bold horizontal-facing (+Z) armored headlight cowls with wire grilles
+    for (const hx of [-0.68, 0.68]) {
+      addBox(g, 0.40, 0.32, 0.36, mats.armorDark, [hx, 1.24, 2.54], null, true, false);
+      addCyl(g, 0.135, 0.135, 0.07, mats.tungstenLens, [hx, 1.24, 2.71], [Math.PI / 2, 0, 0], 14, false);
+      addBox(g, 0.32, 0.018, 0.02, mats.darkIron, [hx, 1.24, 2.75], null, false, false);
+      addBox(g, 0.018, 0.26, 0.02, mats.darkIron, [hx, 1.24, 2.75], null, false, false);
+    }
+    // Twin lower glacis tow shackles
+    for (const tx of [-0.55, 0.55]) {
+      buildShackle(g, [tx, 0.88, 2.98], [-Math.PI / 2, 0, 0], 0.9, mats.darkIron);
+    }
+    // Side 3-rung boarding ladder & outer toolbox/fender details
+    for (const sx of [-1.26, 1.26]) {
+      addBox(g, 0.12, 0.44, 0.92, mats.armorDark, [sx, 1.18, -0.55], null, true, false);
+      addBox(g, 0.04, 0.54, 0.04, mats.darkIron, [sx, 1.34, 0.18], null, false, false);
+      addBox(g, 0.04, 0.54, 0.04, mats.darkIron, [sx, 1.34, 0.54], null, false, false);
+      for (let ly = 1.16; ly <= 1.56; ly += 0.18) {
+        addCyl(g, 0.016, 0.016, 0.38, mats.darkIron, [sx + Math.sign(sx) * 0.03, ly, 0.36], [Math.PI / 2, 0, 0], 6, false);
+      }
+    }
+    buildPatchPlate(g, 0.96, 0.32, 0.05, [0, 1.72, 1.88], [-0.46, 0, 0.03], 4);
+
+    // Continuous caterpillar track units (left & right track per crawler = 4 tracks total, touching y=0.000!)
+    for (const tx of [-0.94, 0.94]) {
+      // Mud-caked track belt core (y bottom = 0.000!)
+      const beltShape = new THREE.Shape();
+      beltShape.moveTo(-2.62, 0.00);
+      beltShape.lineTo(2.62, 0.00);
+      beltShape.absarc(2.62, 0.42, 0.42, -Math.PI / 2, Math.PI / 2, false);
+      beltShape.lineTo(-2.62, 0.84);
+      beltShape.absarc(-2.62, 0.42, 0.42, Math.PI / 2, Math.PI * 1.5, false);
+
+      const holePath = new THREE.Path();
+      holePath.moveTo(-2.58, 0.11);
+      holePath.lineTo(2.58, 0.11);
+      holePath.absarc(2.58, 0.42, 0.31, -Math.PI / 2, Math.PI / 2, false);
+      holePath.lineTo(-2.58, 0.73);
+      holePath.absarc(-2.58, 0.42, 0.31, Math.PI / 2, Math.PI * 1.5, false);
+      beltShape.holes.push(holePath);
+
+      const beltGeo = new THREE.ExtrudeGeometry(beltShape, { depth: 0.48, bevelEnabled: false });
+      beltGeo.translate(0, 0, -0.24);
+      normalizeExtrudeUVs(beltGeo);
+      beltGeo.rotateY(-Math.PI / 2);
+      addMesh(g, beltGeo, mats.track, { pos: [tx, 0, 0] });
+
+      // Inner structural suspension side beam
+      addBox(g, 0.24, 0.36, 5.18, mats.darkIron, [tx, 0.42, 0], null, false, false);
+
+      // Grouser pads top & bottom (skip castShadow for high WebGL FPS)
+      for (let pz = -2.55; pz <= 2.56; pz += 0.24) {
+        addBox(g, 0.51, 0.03, 0.11, mats.darkIron, [tx, 0.015, pz], null, false, false);
+        addBox(g, 0.51, 0.03, 0.11, mats.darkIron, [tx, 0.845, pz], null, false, false);
+      }
+
+      // 6 dual road wheels + 3 bogie rocker carriages per track side
+      for (let wi = 0; wi < 6; wi++) {
+        const wz = -1.96 + wi * 0.78;
+        addCyl(g, 0.26, 0.26, 0.40, mats.darkIron, [tx, 0.34, wz], [0, 0, Math.PI / 2], 14, false);
+        addCyl(g, 0.11, 0.11, 0.48, mats.armor, [tx, 0.34, wz], [0, 0, Math.PI / 2], 10, false);
+      }
+      // Front idler (+Z) & toothed rear drive sprocket (-Z)
+      addCyl(g, 0.30, 0.30, 0.42, mats.armorDark, [tx, 0.42, 2.62], [0, 0, Math.PI / 2], 16, false);
+      addCyl(g, 0.31, 0.31, 0.44, mats.darkIron, [tx, 0.42, -2.62], [0, 0, Math.PI / 2], 16, false);
+      addCyl(g, 0.14, 0.14, 0.52, mats.armor, [tx, 0.42, -2.62], [0, 0, Math.PI / 2], 10, false);
+    }
+
+    return g;
+  }
+
+  buildCrawlerChassis('Part16_LeftCrawlerChassis', '左側履帶裝甲底盤模塊', 'Left Crawler Chassis', -1, -2.45);
+  buildCrawlerChassis('Part17_RightCrawlerChassis', '右側履帶裝甲底盤模塊', 'Right Crawler Chassis', 1, 2.45);
+
+  // ========== PARTS 18 & 19: Left & Right Hydraulic Dozer Blades (左右液壓推土鏟組件) ==========
+  function buildDozerBlade(partId, labelZh, labelEn, sideSign, explodedX) {
+    const cx = sideSign * 4.65;
+    const g = registerPart(partId, labelZh, labelEn, [cx, 0, 0], [explodedX, 0.16, 2.65]);
+
+    // Concave C-curved steel moldboard (+X_2D maps to +Z Front via rotateY(-PI/2))
+    const bladeShape = new THREE.Shape();
+    bladeShape.moveTo(3.38, 0.08);  // rear cutting heel
+    bladeShape.lineTo(3.92, 0.08);  // front cutting toe
+    bladeShape.quadraticCurveTo(3.40, 0.56, 3.68, 1.18); // deep concave scoop
+    bladeShape.lineTo(3.32, 1.18);  // top back edge
+    bladeShape.quadraticCurveTo(3.08, 0.62, 3.38, 0.08);
+
+    const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, {
+      depth: 2.74,
+      bevelEnabled: true,
+      bevelSegments: 2,
+      steps: 1,
+      bevelSize: 0.025,
+      bevelThickness: 0.025,
+    });
+    bladeGeo.translate(0, 0, -1.37);
+    normalizeExtrudeUVs(bladeGeo);
+    bladeGeo.rotateY(-Math.PI / 2);
+    addMesh(g, bladeGeo, mats.armor);
+
+    // Side cheek end-plates & vertical backing gussets
+    for (const sx of [-1.36, 1.36]) {
+      addBox(g, 0.08, 1.06, 0.62, mats.armorDark, [sx, 0.62, 3.52], [0.14, 0, 0]);
+    }
+    for (const rx of [-0.88, 0, 0.88]) {
+      addBox(g, 0.10, 0.92, 0.24, mats.darkIron, [rx, 0.60, 3.24], [0.12, 0, 0], true, false);
+    }
+
+    // 4 heavy forged bolt-on digging teeth along bottom lip (matte dark iron + mud — zero white glare!)
+    for (const tx of [-0.94, -0.32, 0.32, 0.94]) {
+      const tGeo = new RoundedBoxGeometry(0.24, 0.14, 0.34, 2, 0.025);
+      addMesh(g, tGeo, mats.darkIron, { pos: [tx, 0.10, 4.00], rot: [0.06, 0, 0] });
+      addBox(g, 0.28, 0.16, 0.10, mats.armorDark, [tx, 0.11, 3.84], null, false, false);
+    }
+
+    // Twin lower box-beam push-arms connecting blade rear to track frames + pivot pins
+    for (const ax of [-0.98, 0.98]) {
+      addBetween(g, [ax, 0.38, 1.66], [ax, 0.30, 3.28], 0.105, mats.armorDark, 8);
+      addCyl(g, 0.12, 0.12, 0.26, mats.darkIron, [ax, 0.38, 1.66], [0, 0, Math.PI / 2], 12, false);
+      addCyl(g, 0.08, 0.08, 0.26, mats.wornSteel, [ax, 0.30, 3.28], [0, 0, Math.PI / 2], 10, false);
+
+      // Twin angled hydraulic lift cylinders from crawler nose to upper blade brackets
+      const cylA = [ax, 0.98, 2.22];
+      const cylB = [ax, 0.72, 3.24];
+      const midA = [(cylA[0] + cylB[0]) * 0.5, cylA[1] * 0.65 + cylB[1] * 0.35, cylA[2] * 0.65 + cylB[2] * 0.35];
+      addBetween(g, cylA, midA, 0.09, mats.darkIron, 10);
+      addBetween(g, midA, cylB, 0.055, mats.wornSteel, 10);
+      addBox(g, 0.16, 0.18, 0.22, mats.darkIron, [ax, 0.72, 3.24], null, false, false);
+    }
+
+    return g;
+  }
+
+  buildDozerBlade('Part18_LeftDozerBlade', '左側液壓推土鏟組件', 'Left Dozer Blade', -1, -2.45);
+  buildDozerBlade('Part19_RightDozerBlade', '右側液壓推土鏟組件', 'Right Dozer Blade', 1, 2.45);
+
+  // ========== PART 20: Rear Exhaust & Auxiliary Power Units (後置柴油引擎排氣管與輔助油箱) ==========
+  const p20 = registerPart('Part20_ExhaustAndPowerUnits', '後置柴油引擎排氣管與輔助油箱', 'Exhaust & Power Unit', [0, 0, 0], [0, 0, 0]);
+  const smokePuffs = [];
+  const rearUnitSubs = [];
+
+  for (const sideSign of [-1, 1]) {
+    const ux = sideSign * 4.65;
+    const ug = new THREE.Group();
+    ug.position.set(ux, 0, 0);
+    ug.userData.baseX = ux;
+    ug.userData.expOffset = new THREE.Vector3(sideSign * 2.25, 1.15, -2.40);
+    p20.add(ug);
+    rearUnitSubs.push(ug);
+
+    // Rear bolted diesel APU engine box (sloped armored grille)
+    addBox(ug, 1.38, 0.72, 1.06, mats.armorDark, [-sideSign * 0.18, 2.34, -2.18]);
+    addBox(ug, 1.44, 0.10, 1.12, mats.darkIron, [-sideSign * 0.18, 2.72, -2.18]);
+    // Side radiator vents
+    for (let vz = -2.52; vz <= -1.86; vz += 0.16) {
+      addBox(ug, 1.42, 0.03, 0.05, mats.darkIron, [-sideSign * 0.18, 2.40, vz], null, false, false);
+    }
+
+    if (sideSign > 0) {
+      // Prominent standing rusted 55-gal fuel drum on Viewer's Right (+X) crawler deck with hoop & ratchet straps!
+      const dx = 0.62;
+      const dz = -1.64;
+      addCyl(ug, 0.36, 0.36, 0.94, mats.rustDrum, [dx, 2.45, dz], null, 20);
+      addCyl(ug, 0.37, 0.37, 0.24, mats.drumStripe, [dx, 2.45, dz], null, 20, false);
+      // Chime ribs
+      for (const ry of [2.04, 2.28, 2.64, 2.89]) {
+        addMesh(ug, new THREE.TorusGeometry(0.362, 0.018, 6, 20), mats.rustPatch, {
+          pos: [dx, ry, dz],
+          rot: [Math.PI / 2, 0, 0],
+          castShadow: false,
+        });
+      }
+      // Circular steel deck floor collar + 2 horizontal/diagonal steel tie-down straps bolted to APU
+      addCyl(ug, 0.41, 0.42, 0.08, mats.darkIron, [dx, 2.02, dz], null, 20, false);
+      addBetween(ug, [0.15, 2.18, -1.64], [dx + 0.34, 2.45, dz - 0.14], 0.022, mats.darkIron, 8, false);
+      addBetween(ug, [0.15, 2.62, -1.64], [dx + 0.34, 2.74, dz + 0.14], 0.022, mats.darkIron, 8, false);
+      addTube(ug, [[dx - 0.12, 2.92, dz], [dx - 0.26, 2.78, dz - 0.28], [-0.15, 2.52, -2.02]], 0.02, mats.rubber, 8, 6, false);
+    } else {
+      // Viewer-Left (-X) rear deck auxiliary olive fuel tank + spare drum
+      addBox(ug, 0.68, 0.72, 0.92, mats.oliveCan, [-0.58, 2.34, -1.64]);
+      addBox(ug, 0.72, 0.05, 0.96, mats.darkIron, [-0.58, 2.56, -1.64], null, false, false);
+    }
+
+    // Welded outer rear-fender jerrycan rack holding 2 strapped olive jerrycans (clearly visible in Side & Top views!)
+    const rackX = sideSign * 1.12;
+    addBox(ug, 0.28, 0.06, 0.78, mats.darkIron, [rackX, 1.06, -1.56], null, false, false);
+    addBox(ug, 0.04, 0.42, 0.80, mats.darkIron, [rackX + sideSign * 0.14, 1.26, -1.56], null, false, false);
+    buildJerrycan(ug, [rackX, 1.08, -1.38]);
+    buildJerrycan(ug, [rackX, 1.08, -1.74]);
+
+    // Rear spring-base flexible whip antenna
+    addCyl(ug, 0.045, 0.06, 0.16, mats.darkIron, [sideSign * 0.88, 2.04, -2.54], null, 10, false);
+    addTube(ug, [
+      [sideSign * 0.88, 2.12, -2.54],
+      [sideSign * 0.92, 2.86, -2.74],
+      [sideSign * 0.98, 3.68, -2.98],
+    ], 0.012, mats.darkIron, 10, 6, false);
+
+    // Twin vertical perforated-shroud curved diesel exhaust stacks
+    for (const ex of [-0.76, 0.76]) {
+      const ez = -2.52;
+      addCyl(ug, 0.11, 0.11, 0.45, mats.darkIron, [ex, 2.20, ez], null, 14);
+      addCyl(ug, 0.145, 0.145, 0.86, mats.armorDark, [ex, 2.82, ez], null, 16);
+      // Perforated heat-shield rings
+      for (let py = 2.48; py <= 3.16; py += 0.13) {
+        addMesh(ug, new THREE.TorusGeometry(0.148, 0.015, 6, 16), mats.darkIron, {
+          pos: [ex, py, ez],
+          rot: [Math.PI / 2, 0, 0],
+          castShadow: false,
+        });
+      }
+      addTube(ug, [
+        [ex, 3.22, ez],
+        [ex, 3.48, ez - 0.06],
+        [ex, 3.58, ez - 0.24],
+      ], 0.092, mats.darkIron, 8, 12, true);
+
+      // Soft multi-lobe soot cloud Sprite billboards (INITIALIZED HIGH at y >= 3.66 so Box3 minY stays exact!)
+      for (let s = 0; s < 4; s++) {
+        const puffMat = new THREE.SpriteMaterial({
+          map: smokeTex,
+          color: '#3b352f',
+          transparent: true,
+          opacity: 0.16,
+          depthWrite: false,
+        });
+        const puff = new THREE.Sprite(puffMat);
+        puff.userData.skipWireframe = true;
+        puff.userData.emitX = ex;
+        puff.userData.emitY = 3.66;
+        puff.userData.emitZ = ez - 0.28;
+        puff.userData.phase = s * 0.25 + (sideSign > 0 ? 0.12 : 0.45) + (ex > 0 ? 0.2 : 0);
+        puff.position.set(ex, 3.66 + s * 0.45, ez - 0.28 - s * 0.20);
+        puff.scale.setScalar(0.55 + s * 0.18);
+        ug.add(puff);
+        smokePuffs.push(puff);
+      }
+    }
+  }
+
+  // ---------- 5. Mechanical State, Modes & Frame Update ----------
+  const state = {
+    mode: 'strike', // 'strike' | 'swing' | 'explode'
+    explodeFactor: 0,
+    wireframe: false,
+    swingAngle: 0,
+  };
+
+  function setMode(mode, snap = false) {
+    if (mode === 'strike' || mode === 'swing' || mode === 'explode') {
+      state.mode = mode;
+      if (snap) {
+        state.explodeFactor = mode === 'explode' ? 1.0 : 0.0;
+        update(0.45, 0.016);
+      }
+    }
+  }
+
+  function setWireframe(flag) {
+    state.wireframe = Boolean(flag);
+    root.traverse((obj) => {
+      if (obj.isMesh && !obj.userData.skipWireframe) {
+        const mList = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mList) {
+          if (m && 'wireframe' in m) m.wireframe = state.wireframe;
+        }
+      }
+    });
+  }
+
+  const _vA = new THREE.Vector3();
+  const _vB = new THREE.Vector3();
+  const _vMid = new THREE.Vector3();
+  const _vDir = new THREE.Vector3();
+  const _upY = new THREE.Vector3(0, 1, 0);
+
+  function update(time, dt = 0.016) {
+    const clDt = Math.min(0.05, Math.max(0.001, dt));
+
+    // 1. Rotating amber hazard beacon
+    beaconSpinner.rotation.y = time * 4.5;
+
+    // 2. Wind-fluttering cloth flag
+    flagMesh.rotation.y = Math.sin(time * 3.4) * 0.16;
+    flagMesh.rotation.z = Math.sin(time * 5.2) * 0.05;
+
+    // 3. Diesel soot exhaust wisps (strictly >= 3.65m height)
+    for (const puff of smokePuffs) {
+      const life = ((time * 0.42 + puff.userData.phase) % 1 + 1) % 1;
+      puff.position.set(
+        puff.userData.emitX + Math.sin(time * 1.4 + life * 4) * 0.12 * life,
+        puff.userData.emitY + life * 1.85,
+        puff.userData.emitZ - life * 0.85
+      );
+      const sc = 0.45 + life * 1.15;
+      puff.scale.setScalar(sc);
+      puff.material.opacity = Math.sin(life * Math.PI) * 0.22;
+    }
+
+    // 4. Explode factor lerp & 20-part position interpolation
+    const targetExplode = state.mode === 'explode' ? 1.0 : 0.0;
+    state.explodeFactor += (targetExplode - state.explodeFactor) * Math.min(1, clDt * 6.5);
+    for (const p of partOrder) {
+      p.group.position.copy(p.basePos).addScaledVector(p.explodedOffset, state.explodeFactor);
+    }
+    for (const sg of strutSubs) {
+      sg.position.set(sg.userData.baseX, 0, 0).addScaledVector(sg.userData.expOffset, state.explodeFactor);
+    }
+    for (const ug of rearUnitSubs) {
+      ug.position.set(ug.userData.baseX, 0, 0).addScaledVector(ug.userData.expOffset, state.explodeFactor);
+    }
+
+    // 5. Mode-specific mechanical motion
+    if (state.mode === 'swing') {
+      // Unhook 45° stabilizer chains so they hang vertically beside columns
+      stabTensionGroup.visible = false;
+      stabHangingGroup.visible = true;
+      hangingChainL.rotation.x = Math.sin(time * 1.45 - 0.3) * 0.08;
+      hangingChainR.rotation.x = Math.sin(time * 1.45 - 0.3) * 0.08;
+
+      // Collinear fore-aft pendulum swing around trolley axle (0, 5.42, 0)
+      const sw = Math.sin(time * 1.5) * 0.18;
+      state.swingAngle = sw;
+      swingGroup.rotation.x = sw;
+      strikerPivot.rotation.z = 0.42; // Cocked clear of bell
+      bellCrownPivot.rotation.z = 0;
+      clapperCrownPivot.rotation.x = -Math.sin(time * 1.5 - 0.35) * 0.24;
+    } else if (state.mode === 'strike') {
+      stabTensionGroup.visible = true;
+      stabHangingGroup.visible = false;
+      swingGroup.rotation.x += (0 - swingGroup.rotation.x) * Math.min(1, clDt * 8);
+      clapperCrownPivot.rotation.x *= 0.88;
+
+      // Striker cycle (2.8s): slowly cocks outward to +0.44 rad (+25°), fast hydraulic strike to -0.14 rad
+      const cyc = (time % 2.8) / 2.8;
+      let armAngle = 0.36;
+      let impactDecay = 0.0;
+      if (cyc < 0.72) {
+        const u = cyc / 0.72;
+        armAngle = 0.12 + 0.32 * (0.5 - 0.5 * Math.cos(u * Math.PI));
+      } else if (cyc < 0.80) {
+        const u = (cyc - 0.72) / 0.08;
+        armAngle = 0.44 - 0.58 * (u * u); // Rapid strike inward (-X) to -0.14
+      } else {
+        const u = (cyc - 0.80) / 0.20;
+        armAngle = -0.14 + 0.26 * Math.sin(u * Math.PI * 0.5);
+        impactDecay = Math.exp(-u * 6.0);
+      }
+      strikerPivot.rotation.z = armAngle;
+
+      // Damped bell & clapper ring recoil (pushed toward -X = negative Z rotation!)
+      bellCrownPivot.rotation.z = -impactDecay * 0.032 + Math.sin(time * 36.0) * impactDecay * 0.012;
+      clapperCrownPivot.rotation.z = impactDecay * 0.14 * Math.sin(time * 11.0);
+    } else {
+      // Explode mode: lock everything neatly to exploded blueprint pose
+      stabTensionGroup.visible = true;
+      stabHangingGroup.visible = false;
+      swingGroup.rotation.x += (0 - swingGroup.rotation.x) * Math.min(1, clDt * 8);
+      strikerPivot.rotation.z = 0.38;
+      bellCrownPivot.rotation.z = 0;
+      clapperCrownPivot.rotation.set(0, 0, 0);
+    }
+
+    // 6. Keep striker hydraulic actuator visually linked between Part08 bracket and striker crank
+    const aX = 0.46;
+    const aY = 4.14;
+    const crankTipX = 1.42 - 0.36 * Math.sin(strikerPivot.rotation.z);
+    const crankTipY = 3.84 + 0.36 * Math.cos(strikerPivot.rotation.z);
+    _vA.set(aX, aY, 0);
+    _vB.set(crankTipX, crankTipY, 0);
+    _vDir.subVectors(_vB, _vA);
+    const actLen = _vDir.length() || 0.5;
+    _vDir.normalize();
+
+    _vMid.copy(_vA).addScaledVector(_vDir, Math.min(0.48, actLen * 0.52) * 0.5);
+    strikerHydBarrel.position.copy(_vMid);
+    strikerHydBarrel.quaternion.setFromUnitVectors(_upY, _vDir);
+
+    _vMid.copy(_vB).addScaledVector(_vDir, -0.28);
+    strikerHydRod.position.copy(_vMid);
+    strikerHydRod.quaternion.setFromUnitVectors(_upY, _vDir);
+  }
+
+  // Run initial frame at t=0.45 so striker is cleanly poised on +X side & exhaust puffs are positioned
+  update(0.45, 0.016);
+
+  return {
+    root,
+    parts,
+    partOrder,
+    state,
+    setMode,
+    setWireframe,
+    update,
+  };
+}
+
+
+
+function makeRng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function buildDesertGroundTextures() {
+  const S = 1024;
+  const rng = makeRng(2026);
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d');
+
+  // Warm wasteland sandy dirt base
+  ctx.fillStyle = '#9a8467';
+  ctx.fillRect(0, 0, S, S);
+
+  // Subtle multi-scale sand patches & compacted dirt
+  for (let i = 0; i < 120; i++) {
+    const x = rng() * S;
+    const y = rng() * S;
+    const r = 24 + rng() * 95;
+    const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+    const warm = rng() > 0.5;
+    g.addColorStop(0, warm ? 'rgba(130, 108, 80, 0.28)' : 'rgba(166, 146, 114, 0.25)');
+    g.addColorStop(1, 'rgba(154, 132, 103, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // World plane size = 76m x 76m -> 1m = S/76 ≈ 13.47px; canvas y=0 -> z=-38m (Rear), y=S -> z=+38m (Front)
+  const pxPerM = S / 76;
+  const half = S * 0.5;
+  const yStop = half + 3.1 * pxPerM;
+  const fadePx = 22;
+  const trackOffsets = [-4.65 - 0.94, -4.65 + 0.94, 4.65 - 0.94, 4.65 + 0.94];
+  for (const xm of trackOffsets) {
+    const px = half + xm * pxPerM;
+    const w = 0.56 * pxPerM;
+    const rutGrad = ctx.createLinearGradient(0, yStop - fadePx, 0, yStop);
+    rutGrad.addColorStop(0, 'rgba(92, 74, 54, 0.36)');
+    rutGrad.addColorStop(1, 'rgba(92, 74, 54, 0)');
+    ctx.fillStyle = 'rgba(92, 74, 54, 0.36)';
+    ctx.fillRect(px - w * 0.5, 0, w, yStop - fadePx);
+    ctx.fillStyle = rutGrad;
+    ctx.fillRect(px - w * 0.5, yStop - fadePx, w, fadePx);
+    // Crisp transverse cleat tread marks trailing behind tracks
+    for (let y = 0; y < yStop - 4; y += 6) {
+      const a = y > yStop - fadePx ? Math.max(0, (yStop - y) / fadePx) : 1.0;
+      ctx.fillStyle = `rgba(66, 52, 38, ${(0.34 * a).toFixed(3)})`;
+      ctx.fillRect(px - w * 0.45, y, w * 0.9, 2.5);
+    }
+  }
+
+  // Fine desert pebbles & grit
+  for (let i = 0; i < 6500; i++) {
+    const px = rng() * S;
+    const py = rng() * S;
+    const dark = rng() > 0.48;
+    ctx.fillStyle = dark ? 'rgba(72, 58, 44, 0.18)' : 'rgba(196, 178, 148, 0.18)';
+    ctx.fillRect(px, py, 2, 2);
+  }
+
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+
+  // Radial contact shadow decal under twin crawlers & central shadow zone
+  const sc = document.createElement('canvas');
+  sc.width = 512;
+  sc.height = 512;
+  const sctx = sc.getContext('2d');
+  sctx.clearRect(0, 0, 512, 512);
+  for (const cx of [140, 372]) {
+    const g = sctx.createRadialGradient(cx, 256, 18, cx, 256, 125);
+    g.addColorStop(0, 'rgba(26, 20, 14, 0.55)');
+    g.addColorStop(0.55, 'rgba(34, 26, 18, 0.26)');
+    g.addColorStop(1, 'rgba(34, 26, 18, 0)');
+    sctx.fillStyle = g;
+    sctx.beginPath();
+    sctx.ellipse(cx, 256, 86, 168, 0, 0, Math.PI * 2);
+    sctx.fill();
+  }
+  const shadowTex = new THREE.CanvasTexture(sc);
+
+  return { map, shadowTex };
+}
+
+(function initViewer() {
+  const container = document.getElementById('canvas-wrap') || document.body;
+  const w = container.clientWidth || window.innerWidth;
+  const h = container.clientHeight || window.innerHeight;
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(w, h);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.02;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  container.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const DESERT_BG = new THREE.Color('#c2b199');
+  const STUDIO_BG = new THREE.Color('#161412');
+  scene.background = DESERT_BG.clone();
+  scene.fog = new THREE.FogExp2('#c2b199', 0.0085);
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = envTex;
+  scene.environmentIntensity = 0.78;
+  pmrem.dispose();
+
+  const camera = new THREE.PerspectiveCamera(38, w / Math.max(1, h), 0.1, 240);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.07;
+  controls.target.set(0, 3.85, 0);
+  controls.minDistance = 6.0;
+  controls.maxDistance = 68.0; // Essential so mobile portrait zooms out far enough for 13.2m gantry span!
+  controls.maxPolarAngle = Math.PI * 0.495;
+
+  // Lighting: Warm wasteland desert sun + fill + subtle beacon point light
+  const hemiLight = new THREE.HemisphereLight(0xeae0cc, 0x7b634b, 1.15);
+  scene.add(hemiLight);
+
+  const sunLight = new THREE.DirectionalLight(0xfff0d4, 2.95);
+  sunLight.position.set(14, 21, 15);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.camera.left = -13.5;
+  sunLight.shadow.camera.right = 13.5;
+  sunLight.shadow.camera.top = 13.5;
+  sunLight.shadow.camera.bottom = -13.5;
+  sunLight.shadow.camera.near = 2;
+  sunLight.shadow.camera.far = 56;
+  sunLight.shadow.bias = -0.0004;
+  sunLight.shadow.normalBias = 0.02;
+  scene.add(sunLight);
+
+  const rimLight = new THREE.DirectionalLight(0xc8d4dd, 0.72);
+  rimLight.position.set(-14, 10, -14);
+  scene.add(rimLight);
+
+  const beaconGlow = new THREE.PointLight(0xff922b, 1.85, 5.2, 2.0);
+  beaconGlow.position.set(0, 8.0, 0);
+  scene.add(beaconGlow);
+
+  // Build Wasteland Mobile Bell Gantry 20-Part Model
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  const model = createWastelandPendulumMesh(THREE, { RoundedBoxGeometry }, { maxAnisotropy: maxAniso });
+  scene.add(model.root);
+
+  // Environment Group: Desert terrain + track ruts + pebbles + scrap tire props + contact shadow
+  const desertEnvGroup = new THREE.Group();
+  scene.add(desertEnvGroup);
+
+  const { map: groundTex, shadowTex } = buildDesertGroundTextures();
+  const desertGroundMat = new THREE.MeshStandardMaterial({
+    map: groundTex,
+    roughness: 0.94,
+    metalness: 0.02,
+  });
+  const desertPlane = new THREE.Mesh(new THREE.PlaneGeometry(76, 76), desertGroundMat);
+  desertPlane.rotation.x = -Math.PI / 2;
+  desertPlane.receiveShadow = true;
+  desertEnvGroup.add(desertPlane);
+
+  const contactDecal = new THREE.Mesh(
+    new THREE.PlaneGeometry(15.5, 10.5),
+    new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.92, depthWrite: false })
+  );
+  contactDecal.rotation.x = -Math.PI / 2;
+  contactDecal.position.y = 0.003;
+  desertEnvGroup.add(contactDecal);
+
+  // Scattered 3D desert stones & half-buried tires outside main crawler footprint
+  const rng = makeRng(8088);
+  const rockMat = new THREE.MeshStandardMaterial({ color: '#786752', roughness: 0.92, metalness: 0.04 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: '#292622', roughness: 0.92, metalness: 0.05 });
+  for (let i = 0; i < 42; i++) {
+    const ang = rng() * Math.PI * 2;
+    const rad = 8.4 + rng() * 14.0;
+    const rx = Math.cos(ang) * rad;
+    const rz = Math.sin(ang) * rad;
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.10 + rng() * 0.24, 0), rockMat);
+    rock.position.set(rx, 0.05, rz);
+    rock.scale.set(1.2, 0.55 + rng() * 0.4, 0.9 + rng() * 0.5);
+    rock.rotation.set(rng() * 3, rng() * 3, rng() * 3);
+    rock.castShadow = false;
+    rock.receiveShadow = true;
+    desertEnvGroup.add(rock);
+  }
+  for (const [tx, tz, rotY] of [[-9.2, 4.6, 0.4], [10.4, -3.5, 1.1], [8.6, 5.8, -0.3]]) {
+    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.14, 10, 18), tireMat);
+    tire.position.set(tx, 0.06, tz);
+    tire.rotation.set(Math.PI / 2, 0, rotY);
+    tire.castShadow = true;
+    tire.receiveShadow = true;
+    desertEnvGroup.add(tire);
+  }
+
+  // Dark studio floor (hidden by default until toggled)
+  const studioGroup = new THREE.Group();
+  studioGroup.visible = false;
+  scene.add(studioGroup);
+  const studioDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(32, 48),
+    new THREE.MeshStandardMaterial({ color: '#1d1b19', roughness: 0.88, metalness: 0.12 })
+  );
+  studioDisc.rotation.x = -Math.PI / 2;
+  studioDisc.receiveShadow = true;
+  studioGroup.add(studioDisc);
+
+  // ---------- Post-Processing Composer (Render -> SSAO -> Bloom >= 1.65 -> Output -> FXAA) ----------
+  let composer = null;
+  let ssaoPass = null;
+  let bloomPass = null;
+  let fxaaPass = null;
+  let useComposer = true;
+
+  function setupComposer(cw, ch) {
+    try {
+      const pr = Math.min(window.devicePixelRatio || 1, 2);
+      composer = new EffectComposer(renderer);
+      composer.setPixelRatio(pr);
+      composer.setSize(cw, ch);
+
+      const renderPass = new RenderPass(scene, camera);
+      composer.addPass(renderPass);
+
+      if (renderer.capabilities.isWebGL2) {
+        try {
+          ssaoPass = new SSAOPass(scene, camera, cw, ch);
+          ssaoPass.kernelRadius = 0.48;
+          ssaoPass.minDistance = 0.0012;
+          ssaoPass.maxDistance = 0.085;
+          composer.addPass(ssaoPass);
+        } catch (_err) {
+          ssaoPass = null;
+        }
+      }
+
+      // High threshold 1.65 ensures ONLY rotating amber beacon filament (emissive 2.35) blooms, zero glare elsewhere!
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(cw, ch), 0.16, 0.35, 1.65);
+      composer.addPass(bloomPass);
+
+      const outputPass = new OutputPass();
+      composer.addPass(outputPass);
+
+      fxaaPass = new ShaderPass(FXAAShader);
+      fxaaPass.material.uniforms.resolution.value.set(1 / (cw * pr), 1 / (ch * pr));
+      composer.addPass(fxaaPass);
+    } catch (_e) {
+      useComposer = false;
+      composer = null;
+    }
+  }
+  setupComposer(w, h);
+
+  // ---------- Camera Presets with Adaptive Portrait Multiplier ----------
+  const PRESETS = {
+    '0': { offset: [0.0, 4.15, 22.2], target: [0, 3.55, 0] },
+    '45': { offset: [15.2, 8.2, 17.6], target: [0, 3.25, 0] },
+    '90': { offset: [23.4, 5.0, 0.0], target: [0, 3.55, 0] },
+    '180': { offset: [0.0, 4.3, -22.4], target: [0, 3.55, 0] },
+    top: { offset: [0.0, 26.2, 0.02], target: [0, 3.5, 0] },
+  };
+  let activePreset = '45';
+  let autoRotate = false;
+  let envMode = 'desert'; // 'desert' | 'studio'
+
+  function setPreset(name) {
+    const p = PRESETS[name] || PRESETS['45'];
+    activePreset = name;
+    const cw = container.clientWidth || window.innerWidth;
+    const ch = container.clientHeight || window.innerHeight;
+    const aspect = cw / Math.max(1, ch);
+    const portraitMult = aspect < 0.85 ? THREE.MathUtils.clamp(1.18 / aspect, 1.0, 2.58) : 1.0;
+    const isExplode = model.state.mode === 'explode';
+    const expMult = isExplode ? 1.36 : 1.0;
+    const mult = portraitMult * expMult;
+    const targetY = p.target[1] + (isExplode ? 1.85 : 0.0);
+
+    controls.target.set(p.target[0], targetY, p.target[2]);
+    camera.position.set(
+      p.target[0] + p.offset[0] * mult,
+      targetY + (p.offset[1] - p.target[1]) * mult,
+      p.target[2] + p.offset[2] * mult
+    );
+    controls.update();
+    syncHudActiveStates();
+  }
+
+  function setEnv(mode) {
+    envMode = mode === 'studio' ? 'studio' : 'desert';
+    if (envMode === 'desert') {
+      scene.background.copy(DESERT_BG);
+      scene.fog = new THREE.FogExp2('#c2b199', 0.0085);
+      desertEnvGroup.visible = true;
+      studioGroup.visible = false;
+      hemiLight.intensity = 1.15;
+      sunLight.intensity = 2.95;
+      scene.environmentIntensity = 0.78;
+    } else {
+      scene.background.copy(STUDIO_BG);
+      scene.fog = new THREE.FogExp2('#161412', 0.007);
+      desertEnvGroup.visible = false;
+      studioGroup.visible = true;
+      hemiLight.intensity = 0.92;
+      sunLight.intensity = 2.45;
+      scene.environmentIntensity = 0.90;
+    }
+    syncHudActiveStates();
+  }
+
+  function syncHudActiveStates() {
+    const pMap = { '0': 'btn-p0', '45': 'btn-p45', '90': 'btn-p90', '180': 'btn-p180', top: 'btn-ptop' };
+    for (const [key, id] of Object.entries(pMap)) {
+      document.getElementById(id)?.classList.toggle('active', activePreset === key);
+    }
+    const mMap = { strike: 'btn-strike', swing: 'btn-swing', explode: 'btn-explode' };
+    for (const [key, id] of Object.entries(mMap)) {
+      document.getElementById(id)?.classList.toggle('active', model.state.mode === key);
+    }
+    const envBtn = document.getElementById('btn-env');
+    if (envBtn) envBtn.textContent = envMode === 'desert' ? '荒原' : '暗棚';
+    document.getElementById('btn-spin')?.classList.toggle('active', autoRotate);
+    document.getElementById('btn-wire')?.classList.toggle('active', model.state.wireframe);
+    const badge = document.getElementById('mode-badge');
+    if (badge) {
+      const labels = { strike: '行駛鎖固・敲鐘循環', swing: '懸吊擺盪・同軸張力', explode: '20 部件爆炸分解視圖' };
+      badge.textContent = labels[model.state.mode] || '';
+    }
+  }
+
+  // Bind HUD Events
+  document.getElementById('btn-p0')?.addEventListener('click', () => setPreset('0'));
+  document.getElementById('btn-p45')?.addEventListener('click', () => setPreset('45'));
+  document.getElementById('btn-p90')?.addEventListener('click', () => setPreset('90'));
+  document.getElementById('btn-p180')?.addEventListener('click', () => setPreset('180'));
+  document.getElementById('btn-ptop')?.addEventListener('click', () => setPreset('top'));
+
+  document.getElementById('btn-strike')?.addEventListener('click', () => {
+    model.setMode('strike');
+    setPreset(activePreset);
+  });
+  document.getElementById('btn-swing')?.addEventListener('click', () => {
+    model.setMode('swing');
+    setPreset(activePreset);
+  });
+  document.getElementById('btn-explode')?.addEventListener('click', () => {
+    model.setMode('explode');
+    setPreset(activePreset);
+  });
+
+  document.getElementById('btn-env')?.addEventListener('click', () => {
+    setEnv(envMode === 'desert' ? 'studio' : 'desert');
+  });
+  document.getElementById('btn-spin')?.addEventListener('click', () => {
+    autoRotate = !autoRotate;
+    controls.autoRotate = autoRotate;
+    controls.autoRotateSpeed = 1.2;
+    syncHudActiveStates();
+  });
+  document.getElementById('btn-wire')?.addEventListener('click', () => {
+    model.setWireframe(!model.state.wireframe);
+    syncHudActiveStates();
+  });
+
+  const copyBtn = document.getElementById('btn-copy');
+  copyBtn?.addEventListener('click', async () => {
+    const src = window.__EXPORT_FACTORY_SRC__ || createWastelandPendulumMesh.toString();
+    window.__LAST_COPIED_JS__ = src;
+    let ok = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await Promise.race([
+          navigator.clipboard.writeText(src),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 250)),
+        ]);
+        ok = true;
+      }
+    } catch (_e) {
+      ok = false;
+    }
+    if (!ok) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = src;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (_err) {
+        // fallback already stored in window.__LAST_COPIED_JS__
+      }
+    }
+    copyBtn.textContent = '已複製';
+    setTimeout(() => {
+      copyBtn.textContent = '複製 JS';
+    }, 1500);
+  });
+
+  const hudCard = document.getElementById('hud-card');
+  const hudToggle = document.getElementById('hud-toggle');
+  hudToggle?.addEventListener('click', () => {
+    hudCard?.classList.toggle('collapsed');
+  });
+  if (window.innerWidth <= 600) {
+    hudCard?.classList.add('collapsed');
+  }
+
+  function handleResize() {
+    const rw = container.clientWidth || window.innerWidth;
+    const rh = container.clientHeight || window.innerHeight;
+    const pr = Math.min(window.devicePixelRatio || 1, 2);
+    camera.aspect = rw / Math.max(1, rh);
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(pr);
+    renderer.setSize(rw, rh);
+    if (composer) {
+      composer.setPixelRatio(pr);
+      composer.setSize(rw, rh);
+      if (ssaoPass) ssaoPass.setSize(rw, rh);
+      if (fxaaPass) fxaaPass.material.uniforms.resolution.value.set(1 / (rw * pr), 1 / (rh * pr));
+    }
+    setPreset(activePreset);
+  }
+  window.addEventListener('resize', handleResize);
+
+  // Initialize default Hero 45° Wasteland Daylight framing
+  setEnv('desert');
+  setPreset('45');
+
+  // Animation loop with Composer fallback & deterministic frame counter
+  let lastT = performance.now();
+  let simTime = 0.45;
+  window.__FRAME_COUNT__ = 0;
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000));
+    lastT = now;
+    simTime += dt;
+
+    model.update(simTime, dt);
+    contactDecal.material.opacity = 0.92 * (1 - model.state.explodeFactor * 0.78);
+    // Keep beacon point-light synced in explode mode
+    const beaconObj = model.parts.Part01_RotatingHazardBeacon;
+    if (beaconObj) {
+      beaconGlow.position.set(
+        beaconObj.group.position.x,
+        8.2 + beaconObj.group.position.y,
+        beaconObj.group.position.z
+      );
+    }
+
+    controls.update();
+    if (useComposer && composer) {
+      try {
+        composer.render();
+      } catch (_err) {
+        useComposer = false;
+        renderer.render(scene, camera);
+      }
+    } else {
+      renderer.render(scene, camera);
+    }
+    window.__FRAME_COUNT__ += 1;
+  }
+
+  window.__WASTELAND_GANTRY__ = {
+    THREE,
+    scene,
+    camera,
+    controls,
+    model,
+    setPreset,
+    setMode: (m, snap = false) => {
+      model.setMode(m, snap);
+      setPreset(activePreset);
+    },
+    setEnv,
+    getMeshCount: () => {
+      let c = 0;
+      model.root.traverse((o) => {
+        if (o.isMesh) c++;
+      });
+      return c;
+    },
+  };
+
+  requestAnimationFrame(animate);
+})();
+
+</script>
+</body>
+</html>
