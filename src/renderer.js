@@ -1219,6 +1219,7 @@ function queueEnemies() {
       if (e.kind === 'anchor') bodyCol = '#5f3dc4';
       else if (e.kind === 'kettle') bodyCol = Math.sin(state.time * 28 + i) > 0 ? '#ffffff' : '#ff3b3b';
       else if (isMirage) bodyCol = '#b197fc';
+      else if (e.kind === 'bastion') bodyCol = '#495057';
       else if (e.kind === 'cutter') bodyCol = '#e03131';
 
       if (e.hitFlash > 0) bodyCol = '#ffffff';
@@ -1245,6 +1246,10 @@ function queueEnemies() {
       if (e.kind === 'cutter') {
         // Front serrated saw-plow
         drawVehiclePart(e, e.lx * 0.52, 0, -0.1, 0.55, e.ly * 1.15, 0.7, '#adb5bd');
+      } else if (e.kind === 'bastion') {
+        // Heavy golden-steel frontal armor shield + roof salt mortar turret
+        drawVehiclePart(e, e.lx * 0.54, 0, 0.08, 0.68, e.ly * 1.24, e.lz * 1.08, '#fcc419');
+        drawVehiclePart(e, -0.2, 0, e.lz * 0.5 + 0.38, 1.35, 1.15, 0.65, '#868e96');
       } else if (e.kind === 'anchor') {
         // Twin-Hive roof ring antenna
         drawVehiclePart(e, 0, 0, e.lz * 0.5 + 0.35, 0.9, 0.9, 0.55, '#343a40');

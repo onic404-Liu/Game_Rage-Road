@@ -620,6 +620,192 @@
         line-height: 1.25;
         border-radius: 8px;
       }
+
+      #hud-touch {
+        padding: 0 6px calc(8px + env(safe-area-inset-bottom, 0px));
+        gap: 6px;
+      }
+
+      .touch-cluster {
+        gap: 5px;
+      }
+
+      .touch-btn {
+        height: 44px;
+        padding: 0 8px;
+        font-size: 11.5px;
+        border-radius: 10px;
+      }
+
+      .touch-steer {
+        min-width: 58px;
+      }
+
+      #touch-sling {
+        min-width: 48px;
+      }
+
+      #touch-bomb {
+        min-width: 60px;
+      }
+
+      #touch-ult {
+        min-width: 66px;
+      }
+    }
+
+    #hud-synergy {
+      font-size: 11px;
+      font-weight: 700;
+      color: #ffd43b;
+      min-height: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #hud-combo {
+      color: #ffa94d;
+      border-color: rgba(255, 169, 77, 0.45);
+    }
+
+    #hud-score {
+      color: #ffe066;
+    }
+
+    #touch-bomb {
+      min-width: 68px;
+      color: #ffa94d;
+    }
+
+    #touch-bomb.ready {
+      border-color: rgba(255, 146, 43, 0.85);
+      background: rgba(217, 102, 0, 0.34);
+      color: #fff3bf;
+    }
+
+    #touch-bomb.cd, #touch-bomb.empty {
+      opacity: 0.6;
+      color: #adb5bd;
+    }
+
+    #end-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(8, 12, 18, 0.68);
+      backdrop-filter: blur(6px);
+      z-index: 30;
+      pointer-events: auto;
+    }
+
+    .end-card {
+      width: min(420px, 92vw);
+      padding: 22px 24px;
+      border-radius: 16px;
+      background: rgba(14, 20, 30, 0.92);
+      border: 1px solid rgba(116, 192, 252, 0.35);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-align: center;
+    }
+
+    .end-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .end-title {
+      font-size: 20px;
+      font-weight: 800;
+      color: #fff3bf;
+      text-align: left;
+    }
+
+    .end-title.defeat {
+      color: #ff8787;
+    }
+
+    .end-grade {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      font-weight: 900;
+      background: linear-gradient(135deg, #f08c00, #ffd43b);
+      color: #14181f;
+      box-shadow: 0 0 20px rgba(255, 212, 59, 0.45);
+      flex-shrink: 0;
+    }
+
+    .end-grade.grade-a {
+      background: linear-gradient(135deg, #1c7ed6, #66d9e8);
+    }
+
+    .end-grade.grade-b {
+      background: linear-gradient(135deg, #2b8a3e, #69db7c);
+    }
+
+    .end-grade.grade-c {
+      background: linear-gradient(135deg, #495057, #adb5bd);
+    }
+
+    .end-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      text-align: left;
+    }
+
+    .end-stat {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .end-stat-label {
+      font-size: 11px;
+      color: #adb5bd;
+    }
+
+    .end-stat-val {
+      font-size: 15px;
+      font-weight: 800;
+      color: #f8f9fa;
+    }
+
+    #end-restart-btn {
+      cursor: pointer;
+      padding: 11px 16px;
+      border-radius: 10px;
+      border: 1px solid rgba(102, 217, 232, 0.65);
+      background: linear-gradient(90deg, #1971c2, #0c8599);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      transition: transform 0.08s ease, filter 0.15s ease;
+    }
+
+    #end-restart-btn:hover {
+      filter: brightness(1.12);
+    }
+
+    #end-restart-btn:active {
+      transform: scale(0.97);
     }
   </style>
 </head>
@@ -655,8 +841,10 @@
           <span id="hud-spine-mods"></span>
         </div>
 
+        <div id="hud-synergy" class="hidden"></div>
+
         <div class="ult-row tl-ult">
-          <span>空白鍵大招</span>
+          <span>Space 超載 / Q 斷尾彈</span>
           <span id="hud-ult-status" class="ready">就緒！</span>
         </div>
       </div>
@@ -684,24 +872,28 @@
         </div>
       </div>
 
-      <!-- Top-Right: Mute Button & Kill/Graft Badges -->
+      <!-- Top-Right: Mute Button & Kill/Graft/Score/Combo Badges -->
       <div id="hud-tr">
         <button id="hud-mute-btn" type="button">🔊 音效</button>
         <div class="badge-row">
           <span id="hud-kills" class="hud-panel hud-badge">💀 擊殺 0</span>
           <span id="hud-grafts" class="hud-panel hud-badge">🔧 嫁接 0</span>
         </div>
+        <div class="badge-row">
+          <span id="hud-score" class="hud-panel hud-badge">★ 0</span>
+          <span id="hud-combo" class="hud-panel hud-badge hidden">🔥 x0</span>
+        </div>
       </div>
     </div>
 
     <!-- Opening Mission Briefing Banner -->
     <div id="hud-tutorial">
-      作戰目標：左右閃避並擊破 01:15 / 02:45 兩大 Boss！點發光車廂武裝自己・滿氣按大招！
+      作戰目標：A/D 左右閃避、W/S 前衝煞車！靠近或左鍵焊上發光車廂・按住左鍵連射・Q 斷尾炸彈・Space 超載！
     </div>
 
     <!-- Bottom Minimal Controls Bar (Desktop) -->
     <div id="hud-controls">
-      A/D 或 W/S：左右閃避｜左鍵 LMB：抓發光車廂武裝自己 / 勾敵人拉絲互撞｜右鍵 RMB：甩飛目標｜空白鍵 Space：超載脈衝大招｜M：靜音
+      A/D 左右・W/S 前衝煞車｜左鍵(按住) 連射/抓車廂/互撞｜右鍵 甩飛｜Q 斷尾元素彈｜Space 超載｜M 靜音
     </div>
 
     <!-- Bottom Touch Controls Bar (Mobile / Coarse Pointer) -->
@@ -712,8 +904,29 @@
       </div>
       <div class="touch-cluster">
         <button id="touch-sling" class="touch-btn touch-skill" type="button">甩飛</button>
+        <button id="touch-bomb" class="touch-btn empty" type="button">💣 斷尾彈</button>
         <button id="touch-ult" class="touch-btn touch-ult ready" type="button">⚡ 大招</button>
       </div>
+    </div>
+  </div>
+
+  <!-- End-Screen Rating Panel -->
+  <div id="end-overlay" class="hidden">
+    <div class="end-card">
+      <div class="end-header">
+        <div>
+          <div id="end-title" class="end-title">鹽原突圍成功</div>
+          <div id="end-subtitle" style="font-size:12px;color:#adb5bd;text-align:left;margin-top:2px;">Kiln-Hertz: Spine Breaker</div>
+        </div>
+        <div id="end-grade" class="end-grade">S</div>
+      </div>
+      <div class="end-grid">
+        <div class="end-stat"><span class="end-stat-label">總積分</span><span id="end-score" class="end-stat-val">0</span></div>
+        <div class="end-stat"><span class="end-stat-label">最高連段</span><span id="end-combo" class="end-stat-val">x0</span></div>
+        <div class="end-stat"><span class="end-stat-label">存活時間</span><span id="end-time" class="end-stat-val">00:00</span></div>
+        <div class="end-stat"><span class="end-stat-label">擊殺 / 嫁接</span><span id="end-kg" class="end-stat-val">0 / 0</span></div>
+      </div>
+      <button id="end-restart-btn" type="button">再戰一局 (R)</button>
     </div>
   </div>
 
