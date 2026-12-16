@@ -1047,6 +1047,7 @@ function updatePendulumBoss(boss, dt, events) {
     });
 
     state.stats.kills += 1;
+    state.stats.score = (state.stats.score || 0) + 800;
     state.boss = null;
     pendulumDefeated = true;
     return;
@@ -1425,6 +1426,7 @@ function killQueenBoss(boss) {
   emitShockwave(qHead.x, qHead.y, 26, '#ffe066');
   pushEvent('EXPLOSION', qHead.x, qHead.y, { power: 2.8 });
   state.stats.kills += 1;
+  state.stats.score = (state.stats.score || 0) + 1500;
   state.boss = null;
   state.victory = true;
 }

@@ -141,6 +141,7 @@ export const state = {
   harpoons: [],
   saltPillars: [],
   events: [],
+  popups: [],
 
   scenery: {
     roadPatches: [],
@@ -164,6 +165,12 @@ export const state = {
 
 export function pushEvent(type, x = 0, y = 0, extra = {}) {
   state.events.push({ type, x, y, ...extra });
+}
+
+export function pushPopup(text, x, y, z = 1.6, color = '#fff3bf') {
+  if (!Array.isArray(state.popups)) state.popups = [];
+  if (state.popups.length >= 24) state.popups.shift();
+  state.popups.push({ text, x, y, z, color, life: 0, maxLife: 0.95 });
 }
 
 function initSceneryData() {
@@ -375,6 +382,7 @@ export function resetState() {
   state.harpoons = [];
   state.saltPillars = [];
   state.events = [];
+  state.popups = [];
 
   state.stats.kills = 0;
   state.stats.grafts = 0;

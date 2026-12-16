@@ -13,6 +13,7 @@ import {
   randInt,
   pointToSegmentDist,
   pushEvent,
+  pushPopup,
   createSpineSegment,
 } from './state.js';
 
@@ -567,6 +568,7 @@ function graftModuleOntoSpine(kind, x, y) {
       state.spine[i].hp = Math.min(state.spine[i].maxHp, state.spine[i].hp + 10);
     }
     pushEvent('GRAFT', x, y, { kind });
+    pushPopup('🔧 嫁接 +20HP', x, y, 1.9, '#74c0fc');
     spawnSparks(x, y, 0.9, 12, '#74c0fc');
     spawnShockwave(x, y, 3.8, '102, 217, 232', 0.25);
     return true;
@@ -672,6 +674,7 @@ function triggerThermalShock(cx, cy, a, b, bossSegIdx = -1) {
   state.stats.thermalShocks++;
 
   pushEvent('THERMAL_SHOCK', cx, cy, { power: 1.5, segIndex: bossSegIdx });
+  pushPopup('❄️🔥 熱震碎甲!', cx, cy, 2.1, '#ffe066');
 
   // Double-layer shockwave & crystalline ice-iron shrapnel
   spawnShockwave(cx, cy, 14.0, '116, 192, 252', 0.48);
@@ -769,12 +772,17 @@ function updateSpine(dt) {
   const synTurbine2 = turbineCount >= 2;
   const synCoil2 = coilCount >= 2;
   const synTrinity = cryoCount >= 1 && turbineCount >= 1 && coilCount >= 1;
+  const wasTrinity = !!state.synergies?.trinity;
   state.synergies = {
     cryo2: synCryo2,
     turbine2: synTurbine2,
     coil2: synCoil2,
     trinity: synTrinity,
   };
+  if (synTrinity && !wasTrinity) {
+    pushPopup('✨ 三色和弦 +20%傷!', head.x, head.y, 2.3, '#ffe066');
+    pushEvent('SYNERGY_ON', head.x, head.y, { kind: 'trinity' });
+  }
 
   // 2D Convoy Controls: A/D/Left/Right -> lateral lane dodge (+Y/-Y); W/S/Up/Down -> surge forward / brake back
   const keys = state.input.keys || {};
@@ -1893,8 +1901,17 @@ function updateBullets(dt) {
             if (hitFromFront && (e.brittle || 0) < 0.6 && !state.synergies?.trinity) {
               dmg *= 0.35;
               spawnSparks(b.x, b.y, b.z, 3, '#ced4da');
+              pushEvent('SHIELD_RICOCHET', b.x, b.y, { power: 0.7 });
+              if ((e._shieldPopCd || 0) <= 0) {
+                e._shieldPopCd = 0.75;
+                pushPopup('🛡️ 護盾減傷', e.x, e.y, (e.z || 1.0) + 1.4, '#ced4da');
+              }
             } else {
               dmg *= 1.35;
+              if ((e._shieldPopCd || 0) <= 0) {
+                e._shieldPopCd = 0.75;
+                pushPopup('💥 破甲!', e.x, e.y, (e.z || 1.0) + 1.4, '#ffd43b');
+              }
             }
           }
           damageEnemy(e, dmg, b.x, b.y, b.z);
@@ -2053,6 +2070,25 @@ export function updatePhysics(dt) {
   updateBullets(safeDt);
   consumePhysicsEvents();
   updateWrecksAndEffects(safeDt);
+
+  if (Array.isArray(state.enemies)) {
+    for (let i = 0; i < state.enemies.length; i++) {
+      if ((state.enemies[i]._shieldPopCd || 0) > 0) {
+        state.enemies[i]._shieldPopCd = Math.max(0, state.enemies[i]._shieldPopCd - safeDt);
+      }
+    }
+  }
+
+  if (Array.isArray(state.popups)) {
+    for (let i = state.popups.length - 1; i >= 0; i--) {
+      const p = state.popups[i];
+      p.life += safeDt;
+      p.z += safeDt * 1.8;
+      if (p.life >= (p.maxLife || 0.95)) {
+        state.popups.splice(i, 1);
+      }
+    }
+  }
 
   if (state.spine.length === 0 || (state.spine[0] && state.spine[0].hp <= 0)) {
     if (state.spine[0]) state.spine[0].hp = 0;

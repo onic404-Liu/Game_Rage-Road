@@ -1922,6 +1922,26 @@ function drawEndOverlay() {
   ctx.restore();
 }
 
+function drawPopups() {
+  if (!Array.isArray(state.popups) || state.popups.length === 0) return;
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 13px system-ui, -apple-system, "Noto Sans TC", sans-serif';
+  for (let i = 0; i < state.popups.length; i++) {
+    const p = state.popups[i];
+    const [sx, sy] = project(p.x, p.y, p.z || 1.6);
+    const alpha = clamp(1 - (p.life / (p.maxLife || 0.95)), 0, 1);
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = 'rgba(10, 14, 22, 0.85)';
+    ctx.strokeText(p.text, sx, sy);
+    ctx.fillStyle = p.color || '#fff3bf';
+    ctx.fillText(p.text, sx, sy);
+  }
+  ctx.restore();
+}
+
 // --- Main Render Entrypoint ---
 export function renderScene(dt = 0) {
   if (!ctx) return;
@@ -1957,6 +1977,7 @@ export function renderScene(dt = 0) {
   queueParticlesAndDebris();
   flushQueue();
 
+  drawPopups();
   drawAtmosphere();
   drawEndOverlay();
 
