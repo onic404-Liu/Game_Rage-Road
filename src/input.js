@@ -484,13 +484,68 @@ export function triggerSnapSling() {
   if (state.beat.isHarmonicLocked || head.charge >= 0.65) {
     const radius = 14 + 16 * clamp(head.charge || 0, 0, 1);
     pushEvent('SPOOF_EMP', head.x, head.y, { radius });
-    state.stats.spoofs++;
     head.charge = 0;
     state.beat.isHarmonicLocked = false;
     return true;
   }
 
   return severedCount > 0;
+}
+
+export function triggerTailBomb() {
+  safeUnlockAudio();
+  const head = state.spine[0];
+  if (!head || state.spine.length <= 1) return false;
+  if ((state.qBombCd || 0) > 0) return false;
+
+  const tail = state.spine.pop();
+  if (!tail) return false;
+
+  const coilCount = state.spine.filter((s, idx) => idx > 0 && s.kind === 'coil').length;
+  state.qBombCd = coilCount >= 2 ? 3.4 : 4.5;
+
+  const wx = Number.isFinite(state.input.worldMouseX) ? state.input.worldMouseX : head.x + 18;
+  const wy = Number.isFinite(state.input.worldMouseY) ? state.input.worldMouseY : head.y;
+  const dx = wx - tail.x;
+  const dy = wy - tail.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const ux = dx / dist;
+  const uy = dy / dist;
+  const launchSpd = 52;
+
+  state.wrecks.push({
+    id: allocId(),
+    kind: tail.kind || 'turbine',
+    x: tail.x,
+    y: tail.y,
+    z: (tail.z || 1.0) + 0.35,
+    vx: ux * launchSpd,
+    vy: uy * launchSpd,
+    vz: 6.0,
+    lx: tail.lx || 3.4,
+    ly: tail.ly || 2.1,
+    lz: tail.lz || 1.6,
+    mass: (tail.mass || 5.5) * 1.4,
+    roll: 0,
+    pitch: 0,
+    yaw: Math.atan2(uy, ux),
+    vroll: 12,
+    vpitch: 6,
+    vyaw: 8,
+    color: tail.kind === 'cryo' ? '#74c0fc' : tail.kind === 'coil' ? '#b197fc' : '#ff922b',
+    temp: tail.kind === 'cryo' ? -0.9 : 1.0,
+    brittle: tail.kind === 'cryo' ? 1.0 : 0,
+    bounces: 0,
+    exploded: false,
+    phaseTriggered: false,
+    tailBomb: true,
+    slung: true,
+    life: 0,
+    trailTimer: 0,
+  });
+
+  pushEvent('SPINE_DECOUPLE', tail.x, tail.y, { power: 0.75, kind: tail.kind });
+  return true;
 }
 
 export function triggerSpineDecouple() {
@@ -641,10 +696,18 @@ export function initInput(canvas) {
       }
 
       if (e.button === 0) {
+        state.input.mouseDown = true;
+        state.input.manualFireCd = 0.16;
         triggerPrimaryAction();
       } else if (e.button === 2) {
         if (typeof e.preventDefault === 'function') e.preventDefault();
         triggerSnapSling();
+      }
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) {
+        state.input.mouseDown = false;
       }
     });
 
@@ -678,6 +741,8 @@ export function initInput(canvas) {
 
       if (e.key === ' ' || e.code === 'Space') {
         triggerSpineDecouple();
+      } else if (e.key === 'q' || e.key === 'Q' || e.code === 'KeyQ') {
+        triggerTailBomb();
       }
     });
 
@@ -687,6 +752,7 @@ export function initInput(canvas) {
 
     window.addEventListener('blur', () => {
       virtualSteerDir = 0;
+      state.input.mouseDown = false;
       for (const key of Object.keys(physicalKeys)) {
         delete physicalKeys[key];
       }
@@ -718,16 +784,36 @@ export function updateInput(dt) {
 
   updateSnapCone();
 
+  // Hold LMB for continuous manual rapid-fire
+  if ((state.input.manualFireCd || 0) > 0) {
+    state.input.manualFireCd = Math.max(0, state.input.manualFireCd - dt);
+  }
+  const head = state.spine[0];
+  if (
+    head &&
+    state.input.mouseDown &&
+    !state.gameOver &&
+    !state.victory &&
+    (state.input.manualFireCd || 0) <= 0
+  ) {
+    const turbineCount = state.spine.filter((s, idx) => idx > 0 && s.kind === 'turbine').length;
+    const fireInterval = turbineCount >= 2 ? 0.12 : 0.16;
+    state.input.manualFireCd = fireInterval;
+    if (!state.input.hoverTarget) {
+      fireManualPulseBolts(head);
+    }
+  }
+
   // Keep pointToSegmentDist referenced if needed for hover/wire checks; also prevents unused-import lint
   if (state.input.hoverTarget && state.spine[0]) {
-    const head = state.spine[0];
+    const h = state.spine[0];
     const target = state.input.hoverTarget;
     if (typeof target.x === 'number' && typeof target.y === 'number') {
       void pointToSegmentDist(
         state.input.worldMouseX,
         state.input.worldMouseY,
-        head.x,
-        head.y,
+        h.x,
+        h.y,
         target.x,
         target.y
       );

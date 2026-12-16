@@ -61,6 +61,8 @@ const EVENT_COOLDOWNS = {
   BACKFIRE: 0.12,
   BELL_SHATTER: 0.15,
   BOSS_BEAM: 0.12,
+  SHIELD_RICOCHET: 0.09,
+  SYNERGY_ON: 0.35,
 };
 
 // Crystal & Acid Pitch Tables (Warm A minor / E Phrygian electronic rock)
@@ -1225,6 +1227,54 @@ function sfxGraze(panVal) {
   } catch (_) {}
 }
 
+function sfxShieldRicochet(panVal) {
+  if (!canSpawnVoice(false)) return;
+  const t = ctx.currentTime || 0;
+  try {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    const pan = createStereoPanNode(panVal);
+    osc.type = 'triangle';
+    safeParamSet(osc.frequency, 1520 + Math.random() * 280, t);
+    safeParamExp(osc.frequency, 640, t + 0.07);
+    safeParamSet(g.gain, 0.11, t);
+    safeParamExp(g.gain, 0.0001, t + 0.08);
+    safeConnect(osc, g);
+    if (pan) {
+      safeConnect(g, pan);
+      safeConnect(pan, masterGain);
+    } else {
+      safeConnect(g, masterGain);
+    }
+    osc.start(t);
+    osc.stop(t + 0.09);
+    registerVoiceCleanup(osc, [osc, g, pan], t + 0.09);
+  } catch (_) {}
+}
+
+function sfxSynergyOn() {
+  if (!canSpawnVoice(true)) return;
+  const t = ctx.currentTime || 0;
+  const notes = [440, 523.25, 659.25, 880];
+  for (let i = 0; i < notes.length; i++) {
+    try {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      const st = t + i * 0.055;
+      osc.type = 'sine';
+      safeParamSet(osc.frequency, notes[i], st);
+      safeParamSet(g.gain, 0.0001, st);
+      safeParamLinear(g.gain, 0.12, st + 0.02);
+      safeParamExp(g.gain, 0.0001, st + 0.28);
+      safeConnect(osc, g);
+      safeConnect(g, masterGain);
+      osc.start(st);
+      osc.stop(st + 0.3);
+      registerVoiceCleanup(osc, [osc, g], st + 0.3);
+    } catch (_) {}
+  }
+}
+
 function consumeEvents(now) {
   const events = state.events;
   if (!events || events.length === 0) return;
@@ -1273,6 +1323,12 @@ function consumeEvents(now) {
         break;
       case 'GRAZE':
         sfxGraze(panVal);
+        break;
+      case 'SHIELD_RICOCHET':
+        sfxShieldRicochet(panVal);
+        break;
+      case 'SYNERGY_ON':
+        sfxSynergyOn();
         break;
       default:
         break;

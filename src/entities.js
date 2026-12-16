@@ -13,6 +13,7 @@ const ENEMY_SPECS = {
   anchor: { lx: 2.85, ly: 1.72, lz: 1.25, mass: 4.0, hp: 66, speed: 18.0, temp: 0.3 },
   kettle: { lx: 2.55, ly: 1.58, lz: 1.18, mass: 3.4, hp: 38, speed: 25.0, temp: 0.75 },
   mirage: { lx: 2.5, ly: 1.5, lz: 1.05, mass: 0.5, hp: 14, speed: 26.5, temp: 0.1 },
+  bastion: { lx: 3.3, ly: 2.0, lz: 1.55, mass: 5.8, hp: 105, speed: 19.5, temp: 0.4 },
 };
 
 const MODULE_KINDS = ['turbine', 'cryo', 'coil'];
@@ -144,7 +145,7 @@ function createEnemyObj(kind, x, y, pairId = 0) {
     telegraphTimer: 0,
     hookedTimer: 0,
     freq: 0,
-    fireCd: kind === 'anchor' ? rand(1.4, 2.6) : rand(0.8, 1.8),
+    fireCd: kind === 'anchor' ? rand(1.4, 2.6) : kind === 'bastion' ? rand(1.8, 2.8) : rand(0.8, 1.8),
     pairId,
     flankSide: y >= 0 ? 1 : -1,
     state: 'stalk',
@@ -164,6 +165,7 @@ function spawnEnemyWave(maxEnemies) {
   // Decide enemy archetype based on Act and remaining slots
   const roll = Math.random();
   const hasAnchors = state.enemies.some((e) => e.kind === 'anchor');
+  const hasBastion = state.enemies.some((e) => e.kind === 'bastion');
 
   if (!hasAnchors && freeSlots >= 2 && (state.time > 25 || state.act >= 2) && roll < 0.42) {
     // Spawn Twin-Hive Anchor pair (always in pairs with matching pairId!)
@@ -177,7 +179,9 @@ function spawnEnemyWave(maxEnemies) {
   }
 
   let kind = 'cutter';
-  if (state.act === 2 && roll < 0.34) {
+  if (!hasBastion && (state.time > 32 || state.act >= 2) && roll < 0.24) {
+    kind = 'bastion';
+  } else if (state.act === 2 && roll < 0.38) {
     kind = 'mirage';
   } else if ((state.time > 18 || state.act >= 2) && roll > 0.66) {
     kind = 'kettle';
@@ -209,6 +213,13 @@ function evaporateMirage(e) {
   const idx = state.enemies.indexOf(e);
   if (idx !== -1) state.enemies.splice(idx, 1);
   removeEnemyHarpoons(e);
+  state.stats.kills += 1;
+  if (state.stats) {
+    state.stats.combo = (state.stats.combo || 0) + 1;
+    state.stats.maxCombo = Math.max(state.stats.maxCombo || 0, state.stats.combo);
+    state.stats.comboTimer = 4.2;
+    state.stats.score = (state.stats.score || 0) + 60;
+  }
   emitParticles('spark', e.x, e.y, e.z, 14, { color: '#b197fc', minSize: 0.2, maxSize: 0.5 });
   pushEvent('RAZOR_CUT', e.x, e.y, { mirage: true });
 }
@@ -219,6 +230,14 @@ function killEnemy(e, { forceExplode = false, dropPodChance = 0.38 } = {}) {
   state.enemies.splice(idx, 1);
   removeEnemyHarpoons(e);
   state.stats.kills += 1;
+  if (state.stats) {
+    state.stats.combo = (state.stats.combo || 0) + 1;
+    state.stats.maxCombo = Math.max(state.stats.maxCombo || 0, state.stats.combo);
+    state.stats.comboTimer = 4.2;
+    const basePts = e.kind === 'bastion' ? 220 : e.kind === 'anchor' ? 140 : 100;
+    const mult = 1 + Math.min(2.0, (state.stats.combo || 0) * 0.08);
+    state.stats.score = (state.stats.score || 0) + Math.round(basePts * mult);
+  }
 
   if (e.isMirage || e.kind === 'mirage') {
     emitParticles('spark', e.x, e.y, e.z, 14, { color: '#b197fc' });
@@ -815,6 +834,33 @@ function updateEnemies(dt) {
       // Optical decoy weaving erratically ahead/beside player
       tx = head.x + 2.5 + Math.sin(state.time * 2.2 + (e.id || 0)) * 6;
       ty = head.y + Math.sin(state.time * 3.8 + (e.id || 0)) * 8.5;
+    } else if (e.kind === 'bastion') {
+      // Heavy front-armored salt-cannon rig: cruises on flank and fires heavy mortar shells
+      tx = head.x - 4.5;
+      ty = head.y + flank * 6.8;
+      if (!state.gameOver && !state.victory && Array.isArray(state.bullets)) {
+        e.fireCd -= dt;
+        if (e.fireCd <= 0 && e.x > state.cam.x - offX * 0.85 && state.bullets.length < 200) {
+          e.fireCd = rand(2.2, 3.2);
+          const bdx = head.x - e.x;
+          const bdy = head.y - e.y;
+          const bDist = Math.hypot(bdx, bdy) || 1;
+          const bSpd = 46;
+          state.bullets.push({
+            x: e.x + (bdx / bDist) * 1.4,
+            y: e.y + (bdy / bDist) * 1.4,
+            z: (e.z || 0.9) + 0.5,
+            vx: (bdx / bDist) * bSpd,
+            vy: (bdy / bDist) * bSpd,
+            vz: 0,
+            friendly: false,
+            damage: 14,
+            color: '#ffd43b',
+            life: 0,
+            maxLife: 1.25,
+          });
+        }
+      }
     }
 
     const dx = tx - e.x;
@@ -1001,6 +1047,7 @@ function updatePendulumBoss(boss, dt, events) {
     });
 
     state.stats.kills += 1;
+    state.stats.score = (state.stats.score || 0) + 800;
     state.boss = null;
     pendulumDefeated = true;
     return;
@@ -1060,7 +1107,7 @@ function updatePendulumBoss(boss, dt, events) {
         state.overdriveTimer <= 0 &&
         !state.gameOver &&
         !state.victory &&
-        Math.hypot(playerHead.x - boss.slamX, playerHead.y - boss.slamY) <= (boss.slamRadius || 9.5) + 3
+        Math.hypot(playerHead.x - boss.slamX, playerHead.y - boss.slamY) <= (boss.slamRadius || 9.5)
       ) {
         playerHead.hp = Math.max(0, playerHead.hp - 26);
         playerHead.hitFlash = 0.25;
@@ -1379,6 +1426,7 @@ function killQueenBoss(boss) {
   emitShockwave(qHead.x, qHead.y, 26, '#ffe066');
   pushEvent('EXPLOSION', qHead.x, qHead.y, { power: 2.8 });
   state.stats.kills += 1;
+  state.stats.score = (state.stats.score || 0) + 1500;
   state.boss = null;
   state.victory = true;
 }
@@ -1426,7 +1474,7 @@ function updateQueenBoss(boss, dt, events) {
   const isParalyzed = boss.state === 'paralyzed';
   const speedMult = boss.phase === 2 ? 1.28 : 1.0;
   const desiredHeadX = isParalyzed
-    ? 11.5
+    ? 8.0
     : 16.5 + Math.sin(state.time * 0.7 * speedMult) * 5.0;
   const desiredHeadY = isParalyzed
     ? qHead.y

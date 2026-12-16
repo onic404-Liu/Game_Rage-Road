@@ -93,6 +93,7 @@ export const state = {
   speedRatio: 0.5,
   overdriveTimer: 0,
   overdriveCd: 0,
+  qBombCd: 0,
   backfireTimer: 0,
   damageFlash: 0,
   headFireCd: 0,
@@ -110,6 +111,8 @@ export const state = {
     mouseY: 0,
     worldMouseX: 0,
     worldMouseY: 0,
+    mouseDown: false,
+    manualFireCd: 0,
     hoverTarget: null,
     hoverKind: null,
   },
@@ -138,6 +141,7 @@ export const state = {
   harpoons: [],
   saltPillars: [],
   events: [],
+  popups: [],
 
   scenery: {
     roadPatches: [],
@@ -152,11 +156,21 @@ export const state = {
     thermalShocks: 0,
     spoofs: 0,
     maxSpine: 0,
+    score: 0,
+    combo: 0,
+    maxCombo: 0,
+    comboTimer: 0,
   },
 };
 
 export function pushEvent(type, x = 0, y = 0, extra = {}) {
   state.events.push({ type, x, y, ...extra });
+}
+
+export function pushPopup(text, x, y, z = 1.6, color = '#fff3bf') {
+  if (!Array.isArray(state.popups)) state.popups = [];
+  if (state.popups.length >= 24) state.popups.shift();
+  state.popups.push({ text, x, y, z, color, life: 0, maxLife: 0.95 });
 }
 
 function initSceneryData() {
@@ -326,11 +340,11 @@ export function resetState() {
   state.speedRatio = 0.5;
   state.overdriveTimer = 0;
   state.overdriveCd = 0;
+  state.qBombCd = 0;
   state.backfireTimer = 0;
   state.damageFlash = 0;
   state.headFireCd = 0;
   state.tutorialTimer = 8.5;
-  state.muted = false;
   state.gameOver = false;
   state.victory = false;
   state.started = true;
@@ -340,6 +354,8 @@ export function resetState() {
   state.cam.shake = 0;
 
   state.input.keys = {};
+  state.input.mouseDown = false;
+  state.input.manualFireCd = 0;
   state.input.hoverTarget = null;
   state.input.hoverKind = null;
 
@@ -366,12 +382,17 @@ export function resetState() {
   state.harpoons = [];
   state.saltPillars = [];
   state.events = [];
+  state.popups = [];
 
   state.stats.kills = 0;
   state.stats.grafts = 0;
   state.stats.thermalShocks = 0;
   state.stats.spoofs = 0;
   state.stats.maxSpine = 0;
+  state.stats.score = 0;
+  state.stats.combo = 0;
+  state.stats.maxCombo = 0;
+  state.stats.comboTimer = 0;
 
   initSceneryData();
 

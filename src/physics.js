@@ -13,6 +13,7 @@ import {
   randInt,
   pointToSegmentDist,
   pushEvent,
+  pushPopup,
   createSpineSegment,
 } from './state.js';
 
@@ -407,11 +408,33 @@ function maybeSpawnLiveModule(x, y, kind) {
   });
 }
 
+function awardScore(basePoints, addCombo = true) {
+  if (!state.stats) return;
+  if (addCombo) {
+    state.stats.combo = (state.stats.combo || 0) + 1;
+    state.stats.maxCombo = Math.max(state.stats.maxCombo || 0, state.stats.combo);
+    state.stats.comboTimer = 4.2;
+  }
+  const mult = 1 + Math.min(2.0, (state.stats.combo || 0) * 0.08);
+  state.stats.score = (state.stats.score || 0) + Math.round(basePoints * mult);
+}
+
+function removeEnemyHarpoons(enemy) {
+  if (!Array.isArray(state.harpoons)) return;
+  for (let i = state.harpoons.length - 1; i >= 0; i--) {
+    if (state.harpoons[i].src === enemy) {
+      state.harpoons.splice(i, 1);
+    }
+  }
+}
+
 function evaporateMirage(e) {
   const idx = state.enemies.indexOf(e);
   if (idx === -1) return;
   state.enemies.splice(idx, 1);
+  removeEnemyHarpoons(e);
   state.stats.kills++;
+  awardScore(60);
   spawnSparks(e.x, e.y, e.z + 0.5, 12, '#b197fc');
   spawnShockwave(e.x, e.y, 4.2, '177, 151, 252', 0.28);
 }
@@ -420,7 +443,9 @@ function shatterEnemy(e) {
   const idx = state.enemies.indexOf(e);
   if (idx === -1) return;
   state.enemies.splice(idx, 1);
+  removeEnemyHarpoons(e);
   state.stats.kills++;
+  awardScore(140);
   spawnFrostMist(e.x, e.y, e.z + 0.5, 12);
   spawnShockwave(e.x, e.y, 6.0, '116, 192, 252', 0.36);
   spawnShatterDebris(e.x, e.y, e.z + 0.4, 12, true);
@@ -438,7 +463,9 @@ function killEnemy(e, opts = {}) {
   const idx = state.enemies.indexOf(e);
   if (idx === -1) return;
   state.enemies.splice(idx, 1);
+  removeEnemyHarpoons(e);
   state.stats.kills++;
+  awardScore(e.kind === 'bastion' ? 220 : e.kind === 'anchor' ? 140 : 100);
 
   const flipDir = e.y >= 0 ? 1 : -1;
   const isCut = !!opts.razorCut;
@@ -503,7 +530,7 @@ function killEnemy(e, opts = {}) {
     });
   }
 
-  if (Math.random() < 0.35) {
+  if (Math.random() < 0.38) {
     maybeSpawnLiveModule(e.x, e.y, getModuleDropKind(e));
   }
 }
@@ -526,6 +553,7 @@ function damageEnemy(e, dmg, hitX, hitY, hitZ, opts = {}) {
 
 function graftModuleOntoSpine(kind, x, y) {
   if (state.spine.length === 0) return false;
+  const head = state.spine[0];
   if (state.spine.length - 1 < MAX_SPINE_GRAFTS) {
     const tail = state.spine[state.spine.length - 1];
     const seg = createSpineSegment(kind, tail.x - tail.lx * 0.9, tail.y);
@@ -533,16 +561,24 @@ function graftModuleOntoSpine(kind, x, y) {
     state.spine.push(seg);
     state.stats.grafts++;
     state.stats.maxSpine = Math.max(state.stats.maxSpine, state.spine.length - 1);
+    awardScore(90);
+    // Heal head & trailers slightly on every successful graft
+    if (head) head.hp = Math.min(head.maxHp, head.hp + 20);
+    for (let i = 1; i < state.spine.length; i++) {
+      state.spine[i].hp = Math.min(state.spine[i].maxHp, state.spine[i].hp + 10);
+    }
     pushEvent('GRAFT', x, y, { kind });
+    pushPopup('🔧 嫁接 +20HP', x, y, 1.9, '#74c0fc');
     spawnSparks(x, y, 0.9, 12, '#74c0fc');
     spawnShockwave(x, y, 3.8, '102, 217, 232', 0.25);
     return true;
   }
   // At max 6 grafted segments: repair & overcharge existing spine
   for (let i = 0; i < state.spine.length; i++) {
-    state.spine[i].hp = Math.min(state.spine[i].maxHp, state.spine[i].hp + 35);
+    state.spine[i].hp = Math.min(state.spine[i].maxHp, state.spine[i].hp + 40);
   }
-  state.spine[0].charge = clamp(state.spine[0].charge + 0.25, 0, 1);
+  head.charge = clamp(head.charge + 0.3, 0, 1);
+  awardScore(110);
   spawnSparks(x, y, 0.9, 10, '#ffd43b');
   return false;
 }
@@ -638,6 +674,7 @@ function triggerThermalShock(cx, cy, a, b, bossSegIdx = -1) {
   state.stats.thermalShocks++;
 
   pushEvent('THERMAL_SHOCK', cx, cy, { power: 1.5, segIndex: bossSegIdx });
+  pushPopup('❄️🔥 熱震碎甲!', cx, cy, 2.1, '#ffe066');
 
   // Double-layer shockwave & crystalline ice-iron shrapnel
   spawnShockwave(cx, cy, 14.0, '116, 192, 252', 0.48);
@@ -731,34 +768,57 @@ function updateSpine(dt) {
     else if (seg.kind === 'coil') coilCount++;
   }
 
-  // Unified lateral lane-dodge steering (W/Up/A/Left -> left-up +Y, S/Down/D/Right -> right-down -Y; auto-cruise)
+  const synCryo2 = cryoCount >= 2;
+  const synTurbine2 = turbineCount >= 2;
+  const synCoil2 = coilCount >= 2;
+  const synTrinity = cryoCount >= 1 && turbineCount >= 1 && coilCount >= 1;
+  const wasTrinity = !!state.synergies?.trinity;
+  state.synergies = {
+    cryo2: synCryo2,
+    turbine2: synTurbine2,
+    coil2: synCoil2,
+    trinity: synTrinity,
+  };
+  if (synTrinity && !wasTrinity) {
+    pushPopup('✨ 三色和弦 +20%傷!', head.x, head.y, 2.3, '#ffe066');
+    pushEvent('SYNERGY_ON', head.x, head.y, { kind: 'trinity' });
+  }
+
+  // 2D Convoy Controls: A/D/Left/Right -> lateral lane dodge (+Y/-Y); W/S/Up/Down -> surge forward / brake back
   const keys = state.input.keys || {};
-  const isMoveLeftUp = !!(
-    keys.KeyW ||
-    keys.ArrowUp ||
-    keys.w ||
-    keys.W ||
-    keys.arrowup ||
+  const isMoveLeft = !!(
     keys.KeyA ||
     keys.ArrowLeft ||
     keys.a ||
     keys.A ||
-    keys.arrowleft
+    keys.arrowleft ||
+    keys.virtualLeft
   );
-  const isMoveRightDown = !!(
-    keys.KeyS ||
-    keys.ArrowDown ||
-    keys.s ||
-    keys.S ||
-    keys.arrowdown ||
+  const isMoveRight = !!(
     keys.KeyD ||
     keys.ArrowRight ||
     keys.d ||
     keys.D ||
-    keys.arrowright
+    keys.arrowright ||
+    keys.virtualRight
+  );
+  const isSurgeFwd = !!(
+    keys.KeyW ||
+    keys.ArrowUp ||
+    keys.w ||
+    keys.W ||
+    keys.arrowup
+  );
+  const isBrakeBack = !!(
+    keys.KeyS ||
+    keys.ArrowDown ||
+    keys.s ||
+    keys.S ||
+    keys.arrowdown
   );
 
-  const inputY = (isMoveLeftUp ? 1 : 0) - (isMoveRightDown ? 1 : 0);
+  const inputY = (isMoveLeft ? 1 : 0) - (isMoveRight ? 1 : 0);
+  const inputX = (isSurgeFwd ? 1 : 0) - (isBrakeBack ? 1 : 0);
 
   // Count enemy harpoon drag if present
   let enemyHarpoonDrag = 0;
@@ -769,40 +829,46 @@ function updateSpine(dt) {
     head.slowTimer = Math.max(0, head.slowTimer - dt);
   }
 
-  // Speed & mass-vs-turbine balance (full auto-cruise)
+  // Speed & mass-vs-turbine balance (full auto-cruise + W/S surge/brake + Turbine synergy)
   const extraMass = Math.max(0, totalMass - (head.mass || 16.0));
-  const falconBoost = N <= 2 ? 1.18 : 1.0;
+  const falconBoost = N <= 2 ? 1.16 : 1.0;
+  const turbineSynergyBoost = synTurbine2 ? 1.14 : 1.0;
   let targetSpeed =
-    BASE_ROAD_SPEED * falconBoost -
-    extraMass * 0.45 +
-    turbineCount * 11.0 -
-    Math.min(18, enemyHarpoonDrag);
+    (BASE_ROAD_SPEED * falconBoost -
+      extraMass * 0.42 +
+      turbineCount * 10.5 -
+      Math.min(18, enemyHarpoonDrag)) *
+    turbineSynergyBoost;
+
+  if (inputX > 0) targetSpeed *= 1.15;
+  else if (inputX < 0) targetSpeed *= 0.82;
 
   if ((head.slowTimer || 0) > 0) targetSpeed *= 0.85;
   if (state.overdriveTimer > 0) targetSpeed *= 1.45;
   if (state.backfireTimer > 0) targetSpeed *= 0.75;
-  targetSpeed = clamp(targetSpeed, 14, 102);
+  targetSpeed = clamp(targetSpeed, 14, 108);
 
   state.roadSpeed = lerp(state.roadSpeed, targetSpeed, clamp(dt * 4.2, 0, 1));
   state.speedRatio = clamp((state.roadSpeed - 22) / 60, 0, 1);
 
-  // Kiln-Head steering & auto-centering forward anchor
-  const agility = N <= 2 ? 1.85 : clamp(1.25 - N * 0.055, 0.72, 1.25);
+  // Kiln-Head 2D steering (A/D lateral + W/S longitudinal surge/brake)
+  const agility = (N <= 2 ? 1.85 : clamp(1.25 - N * 0.05, 0.75, 1.25)) * (inputX < 0 ? 1.18 : 1.0);
   const overdriveAgility = state.overdriveTimer > 0 ? 1.25 : 1.0;
-  const maxLatSpeed = 20.5 * agility * overdriveAgility;
+  const maxLatSpeed = 21.0 * agility * overdriveAgility;
 
   const desiredVy = inputY * maxLatSpeed;
-  const desiredVx = (6.5 - head.x) * 1.45;
+  const anchorX = inputX > 0 ? 16.5 : inputX < 0 ? -4.5 : 6.5;
+  const desiredVx = (anchorX - head.x) * (inputX !== 0 ? 3.1 : 1.65);
 
   if (!state.gameOver && !state.victory) {
-    head.vx = lerp(head.vx || 0, desiredVx, clamp(dt * 6.5, 0, 1));
-    head.vy = lerp(head.vy || 0, desiredVy, clamp(dt * 7.2 * agility, 0, 1));
+    head.vx = lerp(head.vx || 0, desiredVx, clamp(dt * 6.8, 0, 1));
+    head.vy = lerp(head.vy || 0, desiredVy, clamp(dt * 7.5 * agility, 0, 1));
   } else {
     head.vx = lerp(head.vx || 0, 0, clamp(dt * 3.0, 0, 1));
     head.vy = lerp(head.vy || 0, 0, clamp(dt * 3.0, 0, 1));
   }
 
-  head.x = clamp(head.x + head.vx * dt, -12.0, 22.0);
+  head.x = clamp(head.x + head.vx * dt, -10.5, 22.0);
   head.y = clamp(head.y + head.vy * dt, -11.5, 11.5);
   head.yaw = clamp(head.vy * 0.036, -0.52, 0.52);
   head.roll = clamp(-head.vy * 0.032, -0.32, 0.32);
@@ -810,18 +876,28 @@ function updateSpine(dt) {
   head.bouncePhase += dt * (12 + state.speedRatio * 10);
   head.z = head.lz * 0.5 + 0.2 + Math.sin(head.bouncePhase) * 0.055;
 
-  // Stall-Freeze Equation
+  // Dynamic Thermal Balance (prevents 1s saturation to 1.0 at 0 trailers)
   if (!state.gameOver && !state.victory) {
-    const dTemp =
-      (state.roadSpeed - 42) / 16.0 -
-      0.14 +
-      0.08 * turbineCount -
-      (enemyHarpoonDrag > 0 ? 0.22 : 0);
-    head.temp = clamp(head.temp + dTemp * dt, -1.0, 1.0);
+    const speedFactor = (state.roadSpeed - BASE_ROAD_SPEED) * 0.011;
+    const harpoonChill = enemyHarpoonDrag > 0 ? Math.min(0.95, 0.35 + enemyHarpoonDrag * 0.045) : 0;
+    const targetTemp = clamp(
+      0.38 +
+        speedFactor +
+        turbineCount * 0.12 -
+        cryoCount * 0.05 +
+        (inputX > 0 ? 0.1 : inputX < 0 ? -0.1 : 0) +
+        (state.overdriveTimer > 0 ? 0.36 : 0) -
+        harpoonChill,
+      -1.0,
+      0.96
+    );
+    const tempRate = enemyHarpoonDrag > 0 ? 0.42 : 0.52;
+    head.temp = clamp(lerp(head.temp, targetTemp, clamp(dt * tempRate, 0, 1)), -1.0, 1.0);
     if (state.overdriveTimer > 0) {
-      head.temp = Math.max(head.temp, 0.45);
+      head.temp = Math.max(head.temp, 0.48);
     }
-    if (head.temp <= -1.0) {
+    if (head.temp <= -0.99) {
+      head.temp = -1.0;
       state.gameOver = true;
     }
   }
@@ -1720,10 +1796,8 @@ function consumePhysicsEvents() {
 
     switch (ev.type) {
       case 'SPOOF_EMP': {
-        const radius = ev.radius || 18;
-        spawnShockwave(ev.x, ev.y, radius, '240, 101, 149', 0.52);
-        spawnSparks(ev.x, ev.y, 0.9, 14, '#f06595');
-        state.stats.spoofs++;
+        // Handled & counted once by entities.js consumeSpoofEmpEvents
+        spawnSparks(ev.x, ev.y, 0.9, 10, '#f06595');
         break;
       }
       case 'SPINE_DECOUPLE': {
@@ -1812,13 +1886,33 @@ function updateBullets(dt) {
         const ry = (e.ly || 1.5) * 0.58 + 0.55;
         if (Math.abs(b.x - e.x) <= rx && Math.abs(b.y - e.y) <= ry) {
           let dmg = b.damage !== undefined ? b.damage : 9;
+          if (state.synergies?.trinity) dmg *= 1.2;
           const isCryo = !!(b.cryo || b.kind === 'cryo');
           if (isCryo) {
             e.slowTimer = Math.max(e.slowTimer || 0, 2.8);
-            e.brittle = clamp((e.brittle || 0) + (b.brittle || 0.65), 0, 1.0);
+            const brittleGain = (b.brittle || 0.65) * (state.synergies?.cryo2 ? 1.35 : 1.0);
+            e.brittle = clamp((e.brittle || 0) + brittleGain, 0, 1.0);
             spawnFrostMist(b.x, b.y, b.z, 5);
           } else if ((e.brittle || 0) >= 0.6) {
             dmg *= 1.45;
+          }
+          if (e.kind === 'bastion') {
+            const hitFromFront = (b.vx || 0) > 0 && Math.abs(b.vy || 0) < Math.abs(b.vx || 1) * 0.7;
+            if (hitFromFront && (e.brittle || 0) < 0.6 && !state.synergies?.trinity) {
+              dmg *= 0.35;
+              spawnSparks(b.x, b.y, b.z, 3, '#ced4da');
+              pushEvent('SHIELD_RICOCHET', b.x, b.y, { power: 0.7 });
+              if ((e._shieldPopCd || 0) <= 0) {
+                e._shieldPopCd = 0.75;
+                pushPopup('🛡️ 護盾減傷', e.x, e.y, (e.z || 1.0) + 1.4, '#ced4da');
+              }
+            } else {
+              dmg *= 1.35;
+              if ((e._shieldPopCd || 0) <= 0) {
+                e._shieldPopCd = 0.75;
+                pushPopup('💥 破甲!', e.x, e.y, (e.z || 1.0) + 1.4, '#ffd43b');
+              }
+            }
           }
           damageEnemy(e, dmg, b.x, b.y, b.z);
           hit = true;
@@ -1837,9 +1931,11 @@ function updateBullets(dt) {
           const rx = (bt.lx || 4.0) * 0.55 + 0.6;
           const ry = (bt.ly || 2.5) * 0.55 + 0.6;
           if (Math.abs(b.x - bt.x) <= rx && Math.abs(b.y - bt.y) <= ry) {
-            const dmg = b.damage !== undefined ? b.damage : 9;
+            let dmg = b.damage !== undefined ? b.damage : 9;
+            if (state.synergies?.trinity) dmg *= 1.2;
             if (b.cryo || b.kind === 'cryo') {
-              bt.brittle = clamp((bt.brittle || 0) + (b.brittle || 0.45), 0, 1.0);
+              const brittleGain = (b.brittle || 0.45) * (state.synergies?.cryo2 ? 1.35 : 1.0);
+              bt.brittle = clamp((bt.brittle || 0) + brittleGain, 0, 1.0);
               spawnFrostMist(b.x, b.y, b.z, 5);
             }
             if (bt.hp !== undefined && bt !== boss) {
@@ -1874,7 +1970,7 @@ function updateBullets(dt) {
               head.hp = Math.max(0, head.hp - dmg);
             } else {
               seg.hp = Math.max(0, seg.hp - dmg);
-              head.hp = Math.max(0, head.hp - dmg * 0.6);
+              head.hp = Math.max(0, head.hp - dmg * 0.12);
               head.hitFlash = Math.max(head.hitFlash || 0, 0.08);
               if (seg.hp <= 0 && state.spine.length > 1) {
                 const idx = state.spine.indexOf(seg);
@@ -1916,6 +2012,42 @@ function updateBullets(dt) {
   }
 }
 
+function updateLiveModulesAutoWeld(dt) {
+  if (!Array.isArray(state.liveModules) || state.spine.length === 0) return;
+  const tail = state.spine[state.spine.length - 1];
+  const magnetRadius = state.synergies?.coil2 ? 7.0 : 4.6;
+
+  for (let i = state.liveModules.length - 1; i >= 0; i--) {
+    const m = state.liveModules[i];
+    if (!m) continue;
+
+    let minDist = Infinity;
+    for (let s = 0; s < state.spine.length; s++) {
+      const seg = state.spine[s];
+      const d = Math.hypot(m.x - seg.x, m.y - seg.y);
+      if (d < minDist) minDist = d;
+    }
+
+    if (minDist <= magnetRadius) {
+      const jawX = tail.x - tail.lx * 0.45;
+      const jawY = tail.y;
+      const dx = jawX - m.x;
+      const dy = jawY - m.y;
+      const dTail = Math.hypot(dx, dy) || 0.001;
+      const pullSpd = 34.0;
+      m.vx = lerp(m.vx || 0, (dx / dTail) * pullSpd, clamp(dt * 12, 0, 1));
+      m.vy = lerp(m.vy || 0, (dy / dTail) * pullSpd, clamp(dt * 12, 0, 1));
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+
+      if (dTail < 2.85 || minDist < 2.2) {
+        state.liveModules.splice(i, 1);
+        graftModuleOntoSpine(m.kind || 'turbine', m.x, m.y);
+      }
+    }
+  }
+}
+
 // --- Main Physics Entry Point ---
 
 export function updatePhysics(dt) {
@@ -1924,13 +2056,39 @@ export function updatePhysics(dt) {
   if (state.overdriveTimer > 0) state.overdriveTimer = Math.max(0, state.overdriveTimer - safeDt);
   if (state.backfireTimer > 0) state.backfireTimer = Math.max(0, state.backfireTimer - safeDt);
   if (state.cam.shake > 0) state.cam.shake = Math.max(0, state.cam.shake - safeDt * 2.5);
+  if (state.stats && (state.stats.comboTimer || 0) > 0) {
+    state.stats.comboTimer = Math.max(0, state.stats.comboTimer - safeDt);
+    if (state.stats.comboTimer <= 0) {
+      state.stats.combo = 0;
+    }
+  }
 
   updateSpine(safeDt);
   updateTethers(safeDt);
+  updateLiveModulesAutoWeld(safeDt);
   runCollisions(safeDt);
   updateBullets(safeDt);
   consumePhysicsEvents();
   updateWrecksAndEffects(safeDt);
+
+  if (Array.isArray(state.enemies)) {
+    for (let i = 0; i < state.enemies.length; i++) {
+      if ((state.enemies[i]._shieldPopCd || 0) > 0) {
+        state.enemies[i]._shieldPopCd = Math.max(0, state.enemies[i]._shieldPopCd - safeDt);
+      }
+    }
+  }
+
+  if (Array.isArray(state.popups)) {
+    for (let i = state.popups.length - 1; i >= 0; i--) {
+      const p = state.popups[i];
+      p.life += safeDt;
+      p.z += safeDt * 1.8;
+      if (p.life >= (p.maxLife || 0.95)) {
+        state.popups.splice(i, 1);
+      }
+    }
+  }
 
   if (state.spine.length === 0 || (state.spine[0] && state.spine[0].hp <= 0)) {
     if (state.spine[0]) state.spine[0].hp = 0;

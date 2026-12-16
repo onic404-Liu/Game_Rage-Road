@@ -1219,6 +1219,7 @@ function queueEnemies() {
       if (e.kind === 'anchor') bodyCol = '#5f3dc4';
       else if (e.kind === 'kettle') bodyCol = Math.sin(state.time * 28 + i) > 0 ? '#ffffff' : '#ff3b3b';
       else if (isMirage) bodyCol = '#b197fc';
+      else if (e.kind === 'bastion') bodyCol = '#495057';
       else if (e.kind === 'cutter') bodyCol = '#e03131';
 
       if (e.hitFlash > 0) bodyCol = '#ffffff';
@@ -1245,6 +1246,10 @@ function queueEnemies() {
       if (e.kind === 'cutter') {
         // Front serrated saw-plow
         drawVehiclePart(e, e.lx * 0.52, 0, -0.1, 0.55, e.ly * 1.15, 0.7, '#adb5bd');
+      } else if (e.kind === 'bastion') {
+        // Heavy golden-steel frontal armor shield + roof salt mortar turret
+        drawVehiclePart(e, e.lx * 0.54, 0, 0.08, 0.68, e.ly * 1.24, e.lz * 1.08, '#fcc419');
+        drawVehiclePart(e, -0.2, 0, e.lz * 0.5 + 0.38, 1.35, 1.15, 0.65, '#868e96');
       } else if (e.kind === 'anchor') {
         // Twin-Hive roof ring antenna
         drawVehiclePart(e, 0, 0, e.lz * 0.5 + 0.35, 0.9, 0.9, 0.55, '#343a40');
@@ -1917,6 +1922,26 @@ function drawEndOverlay() {
   ctx.restore();
 }
 
+function drawPopups() {
+  if (!Array.isArray(state.popups) || state.popups.length === 0) return;
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 13px system-ui, -apple-system, "Noto Sans TC", sans-serif';
+  for (let i = 0; i < state.popups.length; i++) {
+    const p = state.popups[i];
+    const [sx, sy] = project(p.x, p.y, p.z || 1.6);
+    const alpha = clamp(1 - (p.life / (p.maxLife || 0.95)), 0, 1);
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = 'rgba(10, 14, 22, 0.85)';
+    ctx.strokeText(p.text, sx, sy);
+    ctx.fillStyle = p.color || '#fff3bf';
+    ctx.fillText(p.text, sx, sy);
+  }
+  ctx.restore();
+}
+
 // --- Main Render Entrypoint ---
 export function renderScene(dt = 0) {
   if (!ctx) return;
@@ -1952,6 +1977,7 @@ export function renderScene(dt = 0) {
   queueParticlesAndDebris();
   flushQueue();
 
+  drawPopups();
   drawAtmosphere();
   drawEndOverlay();
 

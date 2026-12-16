@@ -7,6 +7,7 @@ import {
   setVirtualSteer,
   triggerSnapSling,
   triggerSpineDecouple,
+  triggerTailBomb,
 } from './input.js';
 import { updateScenery, updatePhysics } from './physics.js';
 import { updateEntities } from './entities.js';
@@ -37,6 +38,7 @@ function getHudEls() {
     tempBar: document.getElementById('hud-temp-bar'),
     spineTag: document.getElementById('hud-spine-tag'),
     spineMods: document.getElementById('hud-spine-mods'),
+    synergy: document.getElementById('hud-synergy'),
     ultStatus: document.getElementById('hud-ult-status'),
     timer: document.getElementById('hud-timer'),
     act: document.getElementById('hud-act'),
@@ -50,9 +52,21 @@ function getHudEls() {
     muteBtn: document.getElementById('hud-mute-btn'),
     kills: document.getElementById('hud-kills'),
     grafts: document.getElementById('hud-grafts'),
+    score: document.getElementById('hud-score'),
+    combo: document.getElementById('hud-combo'),
     tutorial: document.getElementById('hud-tutorial'),
     touchSling: document.getElementById('touch-sling'),
+    touchBomb: document.getElementById('touch-bomb'),
     touchUlt: document.getElementById('touch-ult'),
+    endOverlay: document.getElementById('end-overlay'),
+    endTitle: document.getElementById('end-title'),
+    endSubtitle: document.getElementById('end-subtitle'),
+    endGrade: document.getElementById('end-grade'),
+    endScore: document.getElementById('end-score'),
+    endCombo: document.getElementById('end-combo'),
+    endTime: document.getElementById('end-time'),
+    endKg: document.getElementById('end-kg'),
+    endRestartBtn: document.getElementById('end-restart-btn'),
   };
   return hudEls;
 }
@@ -181,6 +195,22 @@ function updateHud() {
     }
   }
 
+  // Synergies
+  if (els.synergy) {
+    const syn = state.synergies || {};
+    const synTags = [];
+    if (syn.trinity) synTags.push('✨三色和弦(+20%傷)');
+    if (syn.cryo2) synTags.push('❄️極寒共振');
+    if (syn.turbine2) synTags.push('🔥雙核推進');
+    if (syn.coil2) synTags.push('⚡磁場超頻');
+    if (synTags.length > 0) {
+      els.synergy.textContent = synTags.join('・');
+      els.synergy.classList.remove('hidden');
+    } else {
+      els.synergy.classList.add('hidden');
+    }
+  }
+
   // Mute button & stats badges
   if (els.muteBtn) {
     const isMuted = !!state.muted;
@@ -189,6 +219,18 @@ function updateHud() {
   }
   els.kills.textContent = `💀 擊殺 ${state.stats?.kills || 0}`;
   els.grafts.textContent = `🔧 嫁接 ${state.stats?.grafts || 0}`;
+  if (els.score) {
+    els.score.textContent = `★ ${state.stats?.score || 0}`;
+  }
+  if (els.combo) {
+    const c = state.stats?.combo || 0;
+    if (c >= 2) {
+      els.combo.textContent = `🔥 x${c}`;
+      els.combo.classList.remove('hidden');
+    } else {
+      els.combo.classList.add('hidden');
+    }
+  }
 
   // Opening mission briefing fade-out
   if (els.tutorial) {
@@ -217,6 +259,21 @@ function updateHud() {
     }
   }
 
+  if (els.touchBomb) {
+    const qCd = state.qBombCd || 0;
+    els.touchBomb.classList.remove('ready', 'cd', 'empty');
+    if (carCount <= 0) {
+      els.touchBomb.classList.add('empty');
+      els.touchBomb.textContent = '💣 無車廂';
+    } else if (qCd > 0) {
+      els.touchBomb.classList.add('cd');
+      els.touchBomb.textContent = `💣 ${qCd.toFixed(1)}s`;
+    } else {
+      els.touchBomb.classList.add('ready');
+      els.touchBomb.textContent = '💣 斷尾彈';
+    }
+  }
+
   if (els.touchSling) {
     const hasTether = !!(
       head &&
@@ -224,6 +281,34 @@ function updateHud() {
       state.tethers.some((t) => t && t.a === head && (t.mode === 'tether' || t.mode === 'reel'))
     );
     els.touchSling.classList.toggle('has-tether', hasTether);
+  }
+
+  // End-Screen Rating Panel
+  if (els.endOverlay) {
+    if (state.gameOver || state.victory) {
+      els.endOverlay.classList.remove('hidden');
+      const sc = state.stats?.score || 0;
+      const grade = state.victory || sc >= 4500 ? 'S' : sc >= 2500 ? 'A' : sc >= 1200 ? 'B' : 'C';
+      if (els.endTitle) {
+        els.endTitle.textContent = state.victory ? '黑日破滅・鹽原突圍成功！' : '車隊覆滅・鹽原墜落';
+        els.endTitle.classList.toggle('defeat', !state.victory);
+      }
+      if (els.endSubtitle) {
+        els.endSubtitle.textContent = state.victory
+          ? '萬聲稜鏡女皇已粉碎・自由公路暢通'
+          : (head && head.temp <= -0.99 ? '敗因：爐心徹底失溫結霜' : '敗因：裝甲歸零');
+      }
+      if (els.endGrade) {
+        els.endGrade.textContent = grade;
+        els.endGrade.className = `end-grade grade-${grade.toLowerCase()}`;
+      }
+      if (els.endScore) els.endScore.textContent = String(sc);
+      if (els.endCombo) els.endCombo.textContent = `x${state.stats?.maxCombo || 0}`;
+      if (els.endTime) els.endTime.textContent = formatClock(state.time);
+      if (els.endKg) els.endKg.textContent = `${state.stats?.kills || 0} / ${state.stats?.grafts || 0}`;
+    } else {
+      els.endOverlay.classList.add('hidden');
+    }
   }
 }
 
@@ -257,6 +342,9 @@ export function stepFrame(dt) {
   }
   if ((state.overdriveCd || 0) > 0) {
     state.overdriveCd = Math.max(0, state.overdriveCd - safeDt);
+  }
+  if ((state.qBombCd || 0) > 0) {
+    state.qBombCd = Math.max(0, state.qBombCd - safeDt);
   }
 
   const timeAct = state.time >= 165 ? 3 : state.time >= 75 ? 2 : 1;
@@ -363,6 +451,30 @@ export function startLoop() {
       triggerSnapSling();
       updateHud();
       touchSling.blur();
+    });
+  }
+
+  const touchBomb = document.getElementById('touch-bomb');
+  if (touchBomb) {
+    touchBomb.addEventListener('pointerdown', (e) => e.stopPropagation());
+    touchBomb.addEventListener('mousedown', (e) => e.stopPropagation());
+    touchBomb.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+    touchBomb.addEventListener('click', (e) => {
+      e.stopPropagation();
+      triggerTailBomb();
+      updateHud();
+      touchBomb.blur();
+    });
+  }
+
+  const endRestartBtn = document.getElementById('end-restart-btn');
+  if (endRestartBtn) {
+    endRestartBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      resetState();
+      state.tutorialTimer = 6.0;
+      lastTime = performance.now();
+      updateHud();
     });
   }
 
